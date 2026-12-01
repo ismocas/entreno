@@ -6,9 +6,10 @@ import {
   testResults, dropPct, todayPlan, mondayOf,
 } from './engine.js';
 import { load, save, askPersist, exportFile, parseImport } from './storage.js';
+import { techFor, howFor, NOTE_STRENGTH, NOTE_POWER } from './tech.js';
 
 let state = load();
-const ui = { tab: 'hoy', view: null, sub: null, preview: null, showList: false, editSet: null, openWeek: null,
+const ui = { how: {}, tab: 'hoy', view: null, sub: null, preview: null, showList: false, editSet: null, openWeek: null,
   progressKey: null, dialog: null, toast: null };
 const mem = { restBuzzed: {}, gtIdx: null, gtBeep: {} };
 
@@ -232,12 +233,30 @@ const R = {};
 R.checklist = (s, i, lg) => ({
   body: `<div class="list">${s.items.map((it, k) => {
     const on = lg.checked.includes(k);
-    return `<button class="li" data-a="ck" data-i="${i}" data-k="${k}">
-      <div class="grow"><div style="${on ? 'color:var(--muted)' : ''}">${esc(it.name)}</div>
-      <div class="muted small">${esc(it.qty)}${it.note ? ' · ' + esc(it.note) : ''}</div></div>
-      <span class="check ${on ? 'on' : ''}">${on ? ic('check') : ''}</span></button>`;
+    const how = howFor(it.name);
+    const hk = `${i}-${k}`, open = ui.how[hk];
+    return `<div class="li">
+      <button class="grow" style="text-align:left" data-a="ck" data-i="${i}" data-k="${k}"><div style="${on ? 'color:var(--muted)' : ''}">${esc(it.name)}</div>
+      <div class="muted small">${esc(it.qty)}${it.note ? ' · ' + esc(it.note) : ''}</div>
+      ${open ? `<div class="small" style="color:var(--text2);margin-top:6px">${esc(how)}</div>` : ''}</button>
+      ${how ? `<button class="info ${open ? 'on' : ''}" data-a="how" data-k="${hk}" aria-label="Cómo se hace">?</button>` : ''}
+      <button data-a="ck" data-i="${i}" data-k="${k}" aria-label="Marcar"><span class="check ${on ? 'on' : ''}">${on ? ic('check') : ''}</span></button></div>`;
   }).join('')}</div>`,
 });
+
+// Tarjeta "Cómo hacerlo" de cada ejercicio
+function techCard(s) {
+  const t = techFor(s);
+  if (!t) return '';
+  const open = state.settings.techOpen !== false;
+  const note = t.power ? NOTE_POWER : ['strength', 'bodyweight', 'dominadas'].includes(s.type) ? NOTE_STRENGTH : '';
+  return `<div class="card tech">
+    <button class="row" style="width:100%" data-a="techToggle"><span style="font-weight:600">Cómo hacerlo</span><span class="muted">${ic(open ? 'up' : 'down')}</span></button>
+    ${open ? `<ul>${t.steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+      ${(t.phases || []).map(([a, b]) => `<div class="phase"><span class="acc">${esc(a)}</span><span>${esc(b)}</span></div>`).join('')}
+      ${note ? `<div class="muted small" style="margin-top:12px">${esc(note)}</div>` : ''}` : ''}
+  </div>`;
+}
 
 function setsBlock(s, i, lg, kind) {
   const total = Math.max(s.sets, lg.sets.length);
@@ -393,7 +412,8 @@ R.sprint = (s, i, lg) => {
       ${idx < total ? `<div class="card" style="text-align:center;padding:20px 14px">
         <div class="muted">${s.test ? 'Intento' : 'Sprint'} ${(idx % s.reps) + 1} de ${s.reps}${s.series > 1 ? ' · serie ' + (serie + 1) : ''}</div>
         <div class="clock" style="margin:6px 0"><span data-sw>${running ? secf((Date.now() - c.sw.startedAt) / 1000) : '0,00'}</span><span style="font-size:20px;color:var(--muted)"> s</span></div>
-        ${running ? '' : `<button class="link" data-a="swSkip" data-i="${i}">Sin tiempo</button>`}</div>` : ''}
+        ${running ? '' : `<button class="link" data-a="swSkip" data-i="${i}">Sin tiempo</button>`}
+        ${s.tip ? `<div class="muted small" style="margin-top:6px">${esc(s.tip)}</div>` : ''}</div>` : ''}
       ${series}
       ${idx && !running ? `<button class="link" data-a="swUndo" data-i="${i}">${ic('undo')} Deshacer último</button>` : ''}
       ${restCard()}
@@ -468,7 +488,12 @@ R.circuit = (s, i, lg) => {
   return {
     chips: [`${s.rounds} vueltas`, `${s.work} s / ${s.rest} s`, `${s.roundRest} s entre vueltas`, `RPE ${s.rpeTarget}`],
     body: `${guidedCard(i)}
-      <div class="list">${s.stations.map((x, k) => `<div class="li"><div class="grow"><div>${k + 1}. ${esc(x.name)}</div><div class="muted small">${esc(x.note)}</div></div></div>`).join('')}</div>
+      <div class="list">${s.stations.map((x, k) => {
+        const hk = `${i}-st${k}`, open = ui.how[hk], t = techFor(x);
+        return `<button class="li" style="text-align:left" data-a="how" data-k="${hk}"><div class="grow"><div>${k + 1}. ${esc(x.name)}</div><div class="muted small">${esc(x.note)}</div>
+          ${open && t ? `<ul class="small" style="margin:8px 0 0;padding-left:18px;color:var(--text2)">${t.steps.map((y) => `<li style="margin:3px 0">${esc(y)}</li>`).join('')}</ul>` : ''}</div>
+          <span class="info ${open ? 'on' : ''}">?</span></button>`;
+      }).join('')}</div>
       ${rpes}`,
     primary: guidedPrimary(i),
   };
@@ -484,6 +509,8 @@ function sectionLabel(i) {
 function sessionView() {
   const c = cur(), i = c.step, s = c.steps[i], lg = logOf(i);
   const r = R[s.type](s, i, lg);
+  if (s.type !== 'checklist') r.body += techCard(s);
+  const tempo = techFor(s)?.tempo;
   const last = i === c.steps.length - 1;
   const nextBtn = `<button class="btn" data-a="${last ? 'finish' : 'next'}">${last ? 'Terminar sesión' : 'Siguiente'}</button>`;
   const primary = r.primary || nextBtn;
@@ -492,6 +519,7 @@ function sessionView() {
     <div class="top"><button data-a="exit" aria-label="Salir">${ic('x')}</button><span>${sectionLabel(i)}</span><button data-a="list" aria-label="Ver todos los ejercicios">${ic('list')}</button></div>
     <div class="prog">${c.steps.map((_, k) => `<div class="${k === i ? 'c' : stepDone(k) ? 'd' : ''}"></div>`).join('')}</div>
     <div><div class="h2" style="font-size:24px">${title}</div>
+      ${tempo ? `<div class="acc small" style="margin-top:6px;font-weight:600">${esc(tempo)}</div>` : ''}
       ${r.chips ? `<div class="chips" style="margin-top:10px">${r.chips.map((x) => `<span class="chip">${esc(x)}</span>`).join('')}</div>` : ''}</div>
     ${r.body}
   </div>
@@ -500,7 +528,28 @@ function sessionView() {
     <span>${i + 1} / ${c.steps.length}</span>
     ${r.primary ? `<button data-a="${last ? 'finish' : 'next'}">${last ? 'Terminar' : 'Saltar'} ${ic('right')}</button>` : '<span style="width:70px"></span>'}</div>
   </div></div>
-  ${ui.showList ? listSheet() : ''}`;
+  ${ui.showList ? listSheet() : ''}
+  ${c.sw ? swOverlay() : ''}`;
+}
+
+// Mientras corre el cronómetro, toda la pantalla sirve para pararlo
+function swOverlay() {
+  const c = cur(), i = c.sw.step, s = c.steps[i], idx = logOf(i).times.length;
+  const serie = Math.floor(idx / s.reps);
+  return `<div class="swov" data-swov data-i="${i}" role="button" aria-label="Parar el cronómetro">
+    <div class="muted" style="font-size:16px">${esc(s.name)} · ${s.test ? 'intento' : 'sprint'} ${(idx % s.reps) + 1} de ${s.reps}${s.series > 1 ? ' · serie ' + (serie + 1) : ''}</div>
+    <div class="swclock"><span data-sw>${secf((Date.now() - c.sw.startedAt) / 1000)}</span><small> s</small></div>
+    <div class="acc" style="font-size:19px;font-weight:600">Toca en cualquier parte para parar</div>
+  </div>`;
+}
+
+function stopSprint(i) {
+  const c = cur();
+  if (!c?.sw) return;
+  const t = (Date.now() - c.sw.startedAt) / 1000;
+  c.sw = null;
+  buzz(60);
+  recordSprint(i, Math.round(t * 100) / 100);
 }
 
 function listSheet() {
@@ -973,6 +1022,8 @@ const A = {
     commit(); window.scrollTo(0, 0); toast('Sesión guardada');
   },
 
+  how: (d) => { ui.how[d.k] = !ui.how[d.k]; render(); },
+  techToggle: () => { state.settings.techOpen = state.settings.techOpen === false; commit(); },
   ck: (d) => { const lg = logOf(Number(d.i)); const k = Number(d.k); lg.checked = lg.checked.includes(k) ? lg.checked.filter((x) => x !== k) : [...lg.checked, k]; commit(); },
 
   stp: (d) => {
@@ -1017,7 +1068,7 @@ const A = {
   holdUndo: (d) => { const lg = logOf(Number(d.i)); lg.done = Math.max(0, (lg.done || 0) - 1); commit(); },
 
   swStart: (d) => { const c = cur(); c.rest = null; c.sw = { step: Number(d.i), startedAt: Date.now() }; commit(); },
-  swStop: (d) => { const c = cur(); if (!c.sw) return; const t = (Date.now() - c.sw.startedAt) / 1000; c.sw = null; recordSprint(Number(d.i), Math.round(t * 100) / 100); },
+  swStop: (d) => stopSprint(Number(d.i)),
   swSkip: (d) => recordSprint(Number(d.i), 0),
   swUndo: (d) => { const lg = logOf(Number(d.i)); lg.times.pop(); cur().rest = null; commit(); },
 
@@ -1117,7 +1168,17 @@ async function doExport(share) {
 }
 
 // ---------- Eventos ----------
+// Parar el cronómetro al primer contacto con la pantalla (sin esperar a soltar el dedo)
+document.addEventListener('pointerdown', (e) => {
+  const ov = e.target.closest('[data-swov]');
+  if (!ov) return;
+  e.preventDefault();
+  mem.blockClickUntil = Date.now() + 700; // evita que ese mismo toque pulse el botón de debajo
+  stopSprint(Number(ov.dataset.i));
+});
+
 document.addEventListener('click', (e) => {
+  if (Date.now() < (mem.blockClickUntil || 0)) { e.preventDefault(); e.stopPropagation(); return; }
   const el = e.target.closest('[data-a]');
   if (!el) return;
   const fn = A[el.dataset.a];
@@ -1166,7 +1227,7 @@ function tick() {
       const l = $('[data-rest-label]'); if (l) l.textContent = 'Descanso terminado';
     }
   }
-  if (c.sw) { const el = $('[data-sw]'); if (el) el.textContent = secf((now - c.sw.startedAt) / 1000); }
+  if (c.sw) { document.querySelectorAll('[data-sw]').forEach((el) => { el.textContent = secf((now - c.sw.startedAt) / 1000); }); }
   if (c.hold) {
     const rem = (c.hold.endsAt - now) / 1000;
     const el = $('[data-hold]'); if (el) el.textContent = Math.max(0, Math.ceil(rem));

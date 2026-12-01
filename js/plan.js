@@ -57,11 +57,11 @@ const WU = {
     ['Balanceo de pierna adelante y atrás', '10 por lado', 'Apoyado en una valla'],
     ['Balanceo de pierna lateral', '10 por lado', 'Apoyado en una valla'],
     ['Zancada con giro de tronco', '5 por lado', 'Gira hacia la pierna de delante'],
-    ['Skipping bajo', '2 × 20 m', 'Pasos cortos y rápidos'],
-    ['Skipping alto', '2 × 20 m', 'Rodillas a la altura de la cadera'],
-    ['Talones al glúteo', '2 × 20 m', 'Tobillo relajado'],
-    ['Desplazamiento lateral', '2 × 20 m', '1 hacia cada lado'],
-    ['Progresivos', '3 × 60 m', 'Al 60, 70 y 80 %. Vuelta andando'],
+    ['Skipping bajo', '2 × 21,5 m', 'Salida del 100 m → 2.ª marca de vallas. Pasos cortos y rápidos'],
+    ['Skipping alto', '2 × 21,5 m', 'Salida → 2.ª marca. Rodillas a la altura de la cadera'],
+    ['Talones al glúteo', '2 × 21,5 m', 'Salida → 2.ª marca. Tobillo relajado'],
+    ['Desplazamiento lateral', '2 × 21,5 m', 'Salida → 2.ª marca. 1 hacia cada lado'],
+    ['Progresivos', '3 × 55,5 m', 'Salida → 6.ª marca. Al 60, 70 y 80 %. Vuelta andando'],
   ]),
   completo: () => ck('Calentamiento', 12, [
     ['Remo ergómetro suave', '5 min', 'Ritmo cómodo'],
@@ -80,7 +80,7 @@ const WU = {
     ['Trote suave', '5 min', 'Ritmo de conversación'],
     ['Balanceo de pierna adelante y atrás', '10 por lado', ''],
     ['Balanceo de pierna lateral', '10 por lado', ''],
-    ['Progresivos', '2 × 60 m', 'Vuelta andando'],
+    ['Progresivos', '2 × 55,5 m', 'Salida del 100 m → 6.ª marca de vallas. Vuelta andando'],
   ]),
 };
 
@@ -125,7 +125,10 @@ const pw = (name, sets, reps, rest, note = '', extra = {}) =>
 const hold = (name, sets, sec, rest, note = '', side = true) =>
   ({ type: 'hold', name, sets, sec, rest, note, side });
 
-const sprint = (name, o) => ({ type: 'sprint', name, rpe: true, seriesRest: 0, ...o });
+const sprint = (name, o) => ({
+  type: 'sprint', name, rpe: true, seriesRest: 0,
+  tip: o.distance === '5-10-5' ? TIP_5105 : String(o.distance).includes('+') ? TIP_FLYING : TIP_STAND, ...o,
+});
 
 // Intervalos guiados: bloques × repeticiones de trabajo/descanso
 const intervals = (name, o) => ({ type: 'intervals', name, warmup: 0, reps: 1, setRest: 0, ...o });
@@ -140,12 +143,16 @@ const STATIONS = [
 const circuit = (rounds, work, rest, roundRest) =>
   ({ type: 'circuit', name: 'Circuito', rounds, work, rest, roundRest, stations: STATIONS, rpeTarget: 8 });
 
+// Referencias fijas: recta del 100 m, marcas de las vallas del 100 m (13 m y luego cada 8,5 m), calle 4
 const PLACE = {
-  acc20: 'Mide 20 m una vez y deja un cono',
-  c5105: 'Centro: línea entre la calle 4 y la 5. Extremos: borde interior de la calle 1 y borde exterior de la calle 8',
-  m30: 'Zona de relevos del 4×100: de la línea de entrada a la de salida',
-  flying: 'Conos a 0, 20 y 40 m. Aceleras hasta el segundo cono y cronometras del segundo al tercero',
+  acc20: 'Calle 4. Salida del 100 m → 2.ª marca de vallas (21,5 m)',
+  c5105: 'Centro: línea entre la calle 4 y la 5. Extremos: borde interior de la calle 1 y borde exterior de la calle 8 (4 calles ≈ 5 m)',
+  m30: 'Calle 4. Salida del 100 m → 3.ª marca de vallas (30 m)',
+  flying: 'Calle 4. Aceleras de la salida del 100 m a la 3.ª marca (30 m) y cronometras de la 3.ª a la 5.ª marca (17 m)',
 };
+const TIP_STAND = 'Sal parado, con el pie adelantado justo detrás de la línea. Para el cronómetro al pasar la marca, no antes';
+const TIP_FLYING = 'Pulsa Salir justo al pasar la 3.ª marca, ya lanzado, y para al pasar la 5.ª';
+const TIP_5105 = 'Pulsa Salir al arrancar desde el centro y para al cruzar el centro al final';
 
 function rirFor(phase, week) {
   if (phase === 'vuelta') return 3;
@@ -253,7 +260,7 @@ function jueves(phase, week) {
     desc: `${blocks} × ${min} min (15 s rápido / 15 s trote suave), 3 min entre bloques`, note: 'Imita el ritmo de un partido' });
   if (phase === 'vuelta') {
     main = [
-      sprint('Aceleraciones', { series: 1, reps: 6, distance: '20 m', intensity: '90 %', recovery: 80, recoveryText: 'Vuelta andando + 60 s',
+      sprint('Aceleraciones', { series: 1, reps: 6, distance: '21,5 m', intensity: '90 %', recovery: 80, recoveryText: 'Vuelta andando + 60 s',
         place: PLACE.acc20, note: 'Salida con un pie adelantado, cuerpo inclinado los primeros pasos' }),
       sprint('Cambios de dirección 5-10-5', { series: 1, reps: 4, distance: '5-10-5', intensity: '90 %', recovery: 90, recoveryText: '90 s',
         place: PLACE.c5105, note: 'Toca la línea con la mano en cada giro' }),
@@ -263,7 +270,7 @@ function jueves(phase, week) {
     ];
   } else if (phase === 'base') {
     main = [
-      sprint('Aceleraciones', { series: 1, reps: 8, distance: '20 m', intensity: '95 %', recovery: 80, recoveryText: 'Vuelta andando + 60 s',
+      sprint('Aceleraciones', { series: 1, reps: 8, distance: '21,5 m', intensity: '95 %', recovery: 80, recoveryText: 'Vuelta andando + 60 s',
         place: PLACE.acc20, note: 'Salida con un pie adelantado, cuerpo inclinado los primeros pasos' }),
       sprint('Cambios de dirección 5-10-5', { series: 1, reps: 6, distance: '5-10-5', intensity: '90-95 %', recovery: 90, recoveryText: '90 s',
         place: PLACE.c5105, note: 'Toca la línea con la mano en cada giro' }),
@@ -273,9 +280,9 @@ function jueves(phase, week) {
     ];
   } else {
     main = [
-      sprint('Aceleraciones', { series: 1, reps: 6, distance: '20 m', intensity: '100 %', recovery: 80, recoveryText: 'Vuelta andando + 60 s',
+      sprint('Aceleraciones', { series: 1, reps: 6, distance: '21,5 m', intensity: '100 %', recovery: 80, recoveryText: 'Vuelta andando + 60 s',
         place: PLACE.acc20, note: 'Máxima velocidad desde parado' }),
-      sprint('Sprint lanzado', { series: 1, reps: 5, distance: '20 + 20 m', intensity: '100 %', recovery: 150, recoveryText: '2-3 min',
+      sprint('Sprint lanzado', { series: 1, reps: 5, distance: '30 + 17 m', intensity: '100 %', recovery: 150, recoveryText: '2-3 min',
         place: PLACE.flying, note: 'Velocidad máxima. Relajado en la zona rápida' }),
       sprint('Cambios de dirección 5-10-5', { series: 1, reps: 6, distance: '5-10-5', intensity: '100 %', recovery: 90, recoveryText: '90 s',
         place: PLACE.c5105, note: 'Cronométralo: es tu referencia de agilidad' }),
@@ -295,7 +302,7 @@ function viernes(phase, week) {
     steps: [WU.rodaje(),
       intervals('Rodaje continuo', { sets: 1, work: min * 60, rest: 0, workLabel: 'Rodaje a RPE 5-6', restLabel: '', rpeTarget: 6,
         desc: `${min} min a ritmo de conversación (RPE 5-6)`, note: 'Suave: mañana toca cuerpo completo' }),
-      pw('Progresivos de técnica', prog, 1, 60, '80 m acelerando poco a poco. Vuelta andando', { unit: '80 m' }),
+      pw('Progresivos de técnica', prog, 1, 60, 'Salida del 100 m → 9.ª marca de vallas, acelerando poco a poco. Vuelta andando', { unit: '81 m' }),
       CD.rodaje()] };
 }
 

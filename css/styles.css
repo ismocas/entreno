@@ -102,6 +102,18 @@ svg.i { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-widt
 .rpe button.on { background: var(--acc); color: var(--acc-ink); border-color: var(--acc); font-weight: 600; }
 .clock { font-size: 56px; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; line-height: 1.05; }
 .tabnum { font-variant-numeric: tabular-nums; }
+.tech ul { margin: 10px 0 0; padding-left: 18px; color: var(--text2); font-size: 14px; }
+.tech li { margin: 4px 0; }
+.phase { display: grid; grid-template-columns: 112px 1fr; gap: 10px; font-size: 14px; padding-top: 10px; margin-top: 10px; border-top: 0.5px solid var(--line); }
+.phase span:first-child { font-weight: 600; font-size: 13px; }
+.info { width: 28px; height: 28px; border-radius: 50%; border: 0.5px solid #3a3a40; color: var(--muted); font-size: 13px; font-weight: 600;
+  display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.info.on { background: var(--acc-bg); color: var(--acc); border-color: var(--acc-bg); }
+.swov { position: fixed; inset: 0; z-index: 60; background: var(--bg); box-shadow: inset 0 0 0 3px var(--acc);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 24px; text-align: center;
+  touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
+.swclock { font-size: 96px; font-weight: 600; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.swclock small { font-size: 28px; color: var(--muted); font-weight: 400; }
 .footer { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(11,11,12,.97); border-top: 0.5px solid var(--line); padding: 10px 18px calc(12px + var(--safe-b)); z-index: 10; }
 .footer .in { max-width: 444px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
 .stepnav { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
