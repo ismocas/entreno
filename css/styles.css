@@ -67,15 +67,15 @@ svg.i { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-widt
 .dot svg.i { width: 16px; height: 16px; stroke-width: 2.4; }
 .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px 4px; text-align: center; font-size: 13px; }
 .cal .h { color: var(--dim); font-size: 11px; }
-.cal .d { width: 34px; height: 34px; margin: 0 auto; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--muted); }
-.cal .d.tr { background: var(--text2); color: var(--bg); font-weight: 600; }
+.cal .d { position: relative; width: 34px; height: 34px; margin: 0 auto; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--muted); }
+/* Día entrenado: número en blanco con un punto cobre debajo */
+.cal .d.tr { color: var(--text); font-weight: 600; }
+.cal .d.tr::after { content: ''; position: absolute; bottom: 3px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--acc); }
 .cal .d.mt { box-shadow: inset 0 0 0 1.5px var(--muted); color: var(--text); }
-.cal .d.tr.mt { box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--muted); }
-.cal .d.td:not(.tr) { box-shadow: inset 0 0 0 1.5px var(--acc); color: var(--text); }
-.cal .d.td.tr { box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--acc); }
+.cal .d.td { box-shadow: inset 0 0 0 1.5px var(--acc); color: var(--text); }
 .cal .d.fu { color: var(--faint); }
 .lg { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; margin-right: 4px; }
-.lg.tr { background: var(--text2); }
+.lg.tr { background: var(--acc); width: 6px; height: 6px; vertical-align: 1px; }
 .lg.mt { box-shadow: inset 0 0 0 1.5px var(--muted); }
 
 .li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 13px 0; border-bottom: 0.5px solid var(--line); width: 100%; text-align: left; }
