@@ -39,13 +39,29 @@ JavaScript puro con módulos ES, **sin herramientas de compilación** (no hay np
 | `index.html` | Página única de la app |
 | `css/styles.css` | Estilos |
 | `js/app.js` | Interfaz (pantallas, cronómetros, registro de series) |
-| `js/plan.js` | Plan: ejercicios, sesiones por fase y semana, descargas, tests, modo exámenes |
-| `js/engine.js` | Calendario y progresión de pesos (doble progresión con RIR) |
+| `js/plan.js` | Plan: ejercicios, sesiones por fase y semana, descargas, tests, semanas cortas (A/B), reenganche, vuelta tras parón, modo exámenes |
+| `js/engine.js` | Qué toca hoy según lo entrenado, avance del plan y progresión de pesos (doble progresión con RIR) |
 | `js/storage.js` | Guardado en `localStorage` y copias de seguridad JSON |
 | `js/tech.js` | Técnica de cada ejercicio |
 | `sw.js` | *Service worker* (funcionamiento sin conexión y actualizaciones) |
 | `manifest.webmanifest` | Datos de la app instalable |
 | `icons/kleos-*.png`, `icons/kleos.svg` | Iconos |
+
+## Cómo decide la app qué toca (desde la versión `entreno-v6`)
+
+No hay días fijos: todo se recalcula a partir de las sesiones guardadas (un día sin sesión = día sin entrenar).
+
+- Orden normal: piernas (L) → tren superior (X) → pista (J) → cuerpo completo (S). Objetivo: 4 por semana;
+  con las 4 hechas se ofrece una 5.ª opcional (pista aeróbica, V) desde la fase base.
+- El plan avanza una semana por cada semana real (lunes a domingo) con 2 o más sesiones.
+  La semana de tests (2 y 12) no termina hasta hacer los tests (T sustituye a la pista).
+- Semana corta (jueves o más tarde sin entrenar, sábado/domingo con 1 sesión, o ≤ 3 sesiones en 14 días):
+  se alterna Cuerpo completo A → pista → Cuerpo completo B.
+- Días sin entrenar: 7-13 → sesión de reenganche y pesos −5 %; 14-27 → una semana atrás y −10 %;
+  28 o más → 2 semanas de vuelta y −15 %, y luego al inicio de la fase base.
+- Descanso: no más de 3 días seguidos, y nada de piernas ni pista el día después de piernas, pista o un partido.
+- Partidos (fútbol/pádel): se apuntan aparte (`matches`), no cuentan como sesión.
+- Datos guardados (versión 2): `flow` = `{since, week}` (semana del plan en ese lunes) y `matches`.
 
 ## Reglas para no romper nada
 
@@ -55,17 +71,23 @@ JavaScript puro con módulos ES, **sin herramientas de compilación** (no hay np
 - Los datos del usuario viven **solo en su móvil** (`localStorage`, clave `entreno.v1`).
   No cambies la estructura guardada sin una migración y sin avisarle antes.
 - Si tocas el plan o la técnica, comprueba que todas las sesiones siguen construyéndose sin errores:
-  semanas 0-12 y siguientes ciclos, opción de 4 y 5 días, descargas, tests, modo exámenes (E1-E3)
-  y la sustitución curl nórdico / femoral. Comprobación rápida con Node (desde la raíz del repo):
+  semanas 0-12 y siguientes ciclos, las 5 sesiones, descargas, tests, semanas cortas (A/B), reenganche,
+  vuelta tras parón, modo exámenes (E1-E3) y la sustitución curl nórdico / femoral.
+  Comprobación rápida con Node (desde la raíz del repo):
 
   ```bash
   node --input-type=module -e "
   const P = await import(process.cwd() + '/js/plan.js');
   const T = await import(process.cwd() + '/js/tech.js');
   let n = 0;
-  for (let w = 0; w <= 30; w++) for (const days of [4, 5]) for (const useFemoral of [false, true]) {
-    for (const c of P.daysForWeek(w, days)) { P.buildSession(w, c, { useFemoral }).steps.forEach(T.techFor); n++; }
-    for (const e of [1, 2, 3]) { P.buildExam(e, w, { useFemoral }).steps.forEach(T.techFor); n++; }
+  for (let w = 0; w <= 30; w++) for (const useFemoral of [false, true]) {
+    const o = { useFemoral };
+    const all = [...P.daysForWeek(w, 5).map((c) => P.buildSession(w, c, o)), P.buildSession(w, 'T', o),
+      P.buildShort('A', w, o), P.buildShort('B', w, o), P.buildShort('A', w, o, 1), P.buildShort('B', w, o, 2),
+      ...['L', 'X', 'J', 'S', 'V'].map((c) => P.buildReturn(1 + (w % 2), c, o)), ...[1, 2, 3].map((e) => P.buildExam(e, w, o))];
+    for (const s of [...all, ...all.map(P.reengage)]) {
+      s.steps.forEach((st, i) => { if (!st) throw new Error(s.title + ': paso ' + i + ' vacío, semana ' + w); T.techFor(st); }); n++;
+    }
   }
   console.log('OK', n, 'sesiones');"
   ```

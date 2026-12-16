@@ -1,7 +1,8 @@
 // Interfaz de la app: pestañas, entrenamiento en curso, resumen y ajustes.
-import { EX, EQUIP, DAY_NAMES, weekInfo, intervalPhases, circuitPhases } from './plan.js';
+import { EX, EQUIP, weekInfo, daysForWeek, isTestWeek, intervalPhases, circuitPhases } from './plan.js';
 import {
-  today, parseDate, fmtDate, addDays, niceDate, planWeek, mondayOfPlanWeek, weekSchedule, sessionFor, isDone,
+  today, parseDate, fmtDate, addDays, niceDate, planWeek, sessionFor, isDone, flow, weekStart, shiftDate, trainingDates,
+  isPlanRec, weekStreak, matchOn, TARGET,
   setExamMode, incrementFor, suggest, history, flexLevel, FLEX_LEVELS, pullTarget, negativesFor, exerciseStats,
   testResults, dropPct, todayPlan, mondayOf,
 } from './engine.js';
@@ -10,7 +11,7 @@ import { techFor, howFor, NOTE_STRENGTH, NOTE_POWER } from './tech.js';
 
 let state = load();
 const ui = { how: {}, tab: 'hoy', view: null, sub: null, preview: null, showList: false, editSet: null, openWeek: null,
-  progressKey: null, dialog: null, toast: null };
+  progressKey: null, dialog: null, toast: null, match: null, calMonth: 0 };
 const mem = { restBuzzed: {}, gtIdx: null, gtBeep: {} };
 
 // ---------- Utilidades ----------
@@ -48,7 +49,9 @@ const P = {
 };
 const ic = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
 
-const KIND = { L: 'piernas', X: 'tren superior', J: 'pista', V: 'pista aeróbica', S: 'cuerpo completo', T: 'tests' };
+const KIND = { L: 'piernas', X: 'tren superior', J: 'pista', V: 'pista aeróbica', S: 'cuerpo completo', T: 'tests',
+  A: 'cuerpo completo A', B: 'cuerpo completo B' };
+const SPORT = { futbol: 'Fútbol', padel: 'Pádel' };
 
 function buzz(pattern) {
   if (!state.settings.vibrate) return;
@@ -162,6 +165,7 @@ function startSession(item) {
   const def = sessionFor(state, item);
   state.current = {
     key: item.key, code: def.code, week: item.week, date: item.date, title: def.title, subtitle: def.subtitle,
+    item: { ...item }, short: !!item.short, re: !!item.re, rw: item.rw || 0,
     exam: !!def.exam, deload: !!def.deload, startedAt: Date.now(), step: 0, logs: {},
     steps: prepSteps(def.steps), rest: null, sw: null, hold: null, gt: null, note: '',
   };
@@ -591,7 +595,7 @@ function buildRecord() {
     }
   });
   return { key: c.key, code: c.code, week: c.week, date: today(), title: c.title, startedAt: c.startedAt, finishedAt: Date.now(),
-    entries, tests, note: c.note || '', exam: !!c.exam, deload: !!c.deload };
+    entries, tests, note: c.note || '', exam: !!c.exam, deload: !!c.deload, short: !!c.short, re: !!c.re, rw: c.rw || 0 };
 }
 
 function summaryView() {
@@ -663,7 +667,8 @@ function testLine(t) {
 }
 
 // ---------- Pestaña Hoy ----------
-function phaseLine(info) {
+function phaseLine(info, fl) {
+  if (fl?.rw) return `Vuelta tras parón · semana ${fl.rw} de 2`;
   if (info.phase === 'antes') return 'El plan aún no ha empezado';
   const cyc = info.cycle > 1 ? `Ciclo ${info.cycle} · ` : '';
   if (info.cw === 0) return cyc + 'Semana 0 · arranque';
@@ -675,31 +680,79 @@ function sessionCard(item, label, def) {
   return `<div class="card pad">
     <div class="tag">${esc(label)}</div>
     <div class="h2" style="margin:6px 0 10px">${esc(def.title)}</div>
-    <div class="chips"><span class="chip">${def.minutes} min</span><span class="chip">${steps} ejercicios o bloques</span>${def.deload ? '<span class="chip acc">Descarga</span>' : ''}</div>
+    <div class="chips"><span class="chip">${def.minutes} min</span><span class="chip">${steps} ejercicios o bloques</span>${def.deload ? '<span class="chip acc">Descarga</span>' : ''}${def.re ? '<span class="chip acc">Reenganche</span>' : ''}</div>
     <div class="btns" style="margin-top:14px">
-      <button class="btn" data-a="start" data-key="${item.key}" data-code="${item.code}" data-week="${item.week}" data-date="${item.date}">${ic('play')} Empezar</button>
-      <button class="ghost" style="width:auto;padding:0 16px" data-a="preview" data-key="${item.key}" data-code="${item.code}" data-week="${item.week}" data-date="${item.date}">Ver</button>
+      <button class="btn" data-a="start" ${itemAttrs(item)}>${ic('play')} Empezar</button>
+      <button class="ghost" style="width:auto;padding:0 16px" data-a="preview" ${itemAttrs(item)}>Ver</button>
     </div></div>`;
 }
 
-function weekDots(state, w) {
-  const sched = weekSchedule(state, w);
-  const monday = mondayOfPlanWeek(state, w);
+const MONTHS_L = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+// Registro: semana, racha y calendario del mes con los días entrenados y los partidos
+function registro() {
   const t = today();
-  const L = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
-  return `<div class="week">${L.map((d, k) => {
-    const date = fmtDate(addDays(monday, k));
-    const it = sched.find((s) => s.date === date);
-    let cls = '', inner = '—';
-    if (it) {
-      inner = '';
-      if (isDone(state, it.key)) { cls = 'done'; inner = ic('check'); }
-      else if (date === t) cls = 'today';
-      else if (date < t) cls = 'miss';
-      else cls = 'sch';
-    }
-    return `<div><div class="${date === t ? 'acc' : 'muted'}" style="font-size:12px">${d}</div><div class="dot ${cls}">${inner}</div></div>`;
-  }).join('')}</div>`;
+  const base = parseDate(t);
+  const m0 = new Date(base.getFullYear(), base.getMonth() + ui.calMonth, 1);
+  const days = new Date(m0.getFullYear(), m0.getMonth() + 1, 0).getDate();
+  const lead = (m0.getDay() + 6) % 7;
+  const trained = new Set(trainingDates(state));
+  const played = new Set((state.matches || []).map((x) => x.date));
+  const ws = weekStart(t);
+  const weekCount = state.sessions.filter((x) => x.date >= ws && x.date <= t).length;
+  const prefix = fmtDate(m0).slice(0, 7);
+  const monthDays = [...trained].filter((d) => d.startsWith(prefix)).length;
+  const cells = ['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((d) => `<div class="h">${d}</div>`);
+  for (let k = 0; k < lead; k++) cells.push('<div></div>');
+  for (let d = 1; d <= days; d++) {
+    const ds = fmtDate(new Date(m0.getFullYear(), m0.getMonth(), d));
+    const cls = [trained.has(ds) ? 'tr' : '', played.has(ds) ? 'mt' : '', ds === t ? 'td' : '', ds > t ? 'fu' : ''].join(' ');
+    cells.push(`<div class="d ${cls}">${d}</div>`);
+  }
+  const streak = weekStreak(state, t);
+  return `<div class="sec">Registro</div>
+    <div class="stats3">
+      <div class="card" style="padding:12px 4px"><div class="h2">${weekCount}<span class="muted">/${TARGET}</span></div><div class="muted small">Esta semana</div></div>
+      <div class="card" style="padding:12px 4px"><div class="h2">${streak}</div><div class="muted small">${streak === 1 ? 'Semana' : 'Semanas'} seguidas</div></div>
+      <div class="card" style="padding:12px 4px"><div class="h2">${monthDays}</div><div class="muted small">Días este mes</div></div></div>
+    <div class="card pad">
+      <div class="row" style="margin-bottom:10px">
+        <button data-a="cal" data-d="-1" aria-label="Mes anterior">${ic('left')}</button>
+        <span style="font-weight:600">${MONTHS_L[m0.getMonth()][0].toUpperCase() + MONTHS_L[m0.getMonth()].slice(1)} ${m0.getFullYear()}</span>
+        <button data-a="cal" data-d="1" aria-label="Mes siguiente" ${ui.calMonth >= 0 ? 'disabled style="opacity:.25"' : ''}>${ic('right')}</button></div>
+      <div class="cal">${cells.join('')}</div>
+      <div class="row muted small" style="justify-content:flex-start;gap:16px;margin-top:10px">
+        <span><span class="lg tr"></span> Entreno</span><span><span class="lg mt"></span> Partido</span></div></div>
+    <div class="muted small">Un día sin sesión guardada cuenta como día sin entrenar.</div>`;
+}
+
+// Partidos de hoy y de ayer (son los que cambian lo que toca hoy)
+function matchesBlock() {
+  const t = today(), y = shiftDate(t, -1);
+  const list = (state.matches || []).map((x, k) => ({ ...x, k })).filter((x) => x.date === t || x.date === y);
+  const rows = list.map((x) => `<div class="li"><div class="grow"><div>Partido de ${SPORT[x.sport].toLowerCase()}</div>
+    <div class="muted small">${x.date === t ? 'Hoy' : 'Ayer'} · ${x.minutes} min</div></div>
+    <button data-a="matchDel" data-k="${x.k}" aria-label="Borrar partido" class="muted">${ic('x')}</button></div>`).join('');
+  return `${rows ? `<div class="list">${rows}</div>` : ''}
+    <button class="ghost" data-a="matchOpen">${ic('plus')} Apuntar partido</button>`;
+}
+
+function matchHtml() {
+  const m = ui.match;
+  if (!m) return '';
+  const seg = (a, opts) => `<div class="seg" style="width:100%">${opts.map(([v, l]) => `<button style="flex:1" class="${m[a] === v ? 'on' : ''}" data-a="matchSet" data-f="${a}" data-v="${v}">${l}</button>`).join('')}</div>`;
+  return `<div class="overlay center"><div class="dialog">
+    <div class="h2">Apuntar partido</div>
+    ${seg('sport', [['futbol', 'Fútbol'], ['padel', 'Pádel']])}
+    ${seg('day', [['hoy', 'Hoy'], ['ayer', 'Ayer']])}
+    <div><div class="lbl">Minutos aproximados</div><div class="stp">
+      <button data-a="matchMin" data-d="-15" aria-label="Menos">${ic('minus')}</button>
+      <input data-input="matchMin" inputmode="numeric" value="${m.minutes}" aria-label="Minutos">
+      <button data-a="matchMin" data-d="15" aria-label="Más">${ic('plus')}</button></div></div>
+    <div class="muted small">Al día siguiente la app no te mandará pista ni piernas fuertes. No cuenta como una de tus ${TARGET} sesiones.</div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <button class="btn" data-a="matchSave">Guardar</button>
+      <button class="ghost" data-a="matchCancel">Cancelar</button></div></div></div>`;
 }
 
 function backupBanner() {
@@ -718,7 +771,7 @@ function hoyView() {
   }
   if (tp.mode === 'exam') {
     parts.push(`<div><div class="muted">${niceDate(t)}</div><div class="title">Modo exámenes</div>
-      <div class="muted" style="margin-top:4px">Calendario congelado en: ${phaseLine(tp.info)}</div></div>`);
+      <div class="muted" style="margin-top:4px">Plan en pausa en: ${phaseLine(tp.info, tp.fl)}</div></div>`);
     tp.items.forEach((it) => {
       const def = sessionFor(state, it);
       if (isDone(state, it.key)) {
@@ -726,38 +779,36 @@ function hoyView() {
       } else parts.push(sessionCard(it, it.optional ? 'Opcional · 45 min' : 'Esta semana · 45 min', def));
     });
     parts.push(`<div class="muted small">Haz las sesiones 1 y 2 cuando puedas esta semana. Los pesos se siguen actualizando. Desactiva el modo en Ajustes cuando acabes.</div>`);
-    parts.push(backupBanner());
+    parts.push(matchesBlock(), registro(), backupBanner());
     return `<div class="screen">${parts.join('')}</div>`;
   }
-  if (tp.mode === 'before') {
-    const def = sessionFor(state, tp.next);
-    parts.push(`<div><div class="muted">${niceDate(t)}</div><div class="title">Empiezas el ${niceDate(tp.next.date).toLowerCase()}</div>
-      <div class="muted" style="margin-top:4px">Semana 0 · arranque</div></div>`);
-    parts.push(sessionCard(tp.next, `Primera sesión · ${niceDate(tp.next.date)}`, def));
-    parts.push(`<div class="muted small">Puedes revisar todas las sesiones en la pestaña Plan.</div>`);
-    return `<div class="screen">${parts.join('')}</div>`;
+  const it = tp.item;
+  const def = sessionFor(state, it);
+  const titles = { train: `Hoy toca ${KIND[def.code]}`, rest: 'Hoy toca descansar', complete: 'Semana completada', done: 'Sesión de hoy hecha' };
+  parts.push(`<div><div class="muted">${niceDate(t)}</div><div class="title">${titles[tp.status]}</div>
+    <div class="muted" style="margin-top:4px">${phaseLine(tp.info, tp.fl)}</div></div>
+    <div class="bar"><div style="width:${Math.max(3, ((tp.fl.rw ? 0 : tp.info.cw + 1) / 13) * 100)}%"></div></div>`);
+  const notes = [];
+  if (tp.fl.rw) notes.push(`Vuelves tras un parón largo: 2 semanas con sesiones de la fase de vuelta y pesos más bajos. Después sigues en la semana ${weekInfo(tp.fl.retTarget).cw}.`);
+  if (tp.re && tp.status !== 'done') notes.push(`Llevas ${tp.off} días sin entrenar: hoy toca sesión de reenganche, con menos series, más margen y pesos algo más bajos.`);
+  if (tp.short && tp.status !== 'complete') notes.push('Semana corta: sesiones de cuerpo completo para no dejar nada sin trabajar.');
+  if (tp.rest) notes.push(tp.rest);
+  notes.forEach((n) => parts.push(`<div class="banner" style="cursor:default">${ic('bulb')}<span class="grow">${esc(n)}</span></div>`));
+  const nextRow = (label) => `<button class="card row" style="width:100%;text-align:left" data-a="preview" ${itemAttrs(it)}>
+      <div><div class="muted">${label}</div><div style="font-weight:600;margin-top:2px">${esc(def.title)}</div></div>${ic('right')}</button>`;
+  if (state.current) { /* la sesión en curso ya sale arriba */ }
+  else if (tp.status === 'train') parts.push(sessionCard(it, `Hoy · sesión de ${KIND[def.code]}`, def));
+  else if (tp.status === 'rest') parts.push(nextRow('Si aun así quieres entrenar'));
+  else if (tp.status === 'complete') {
+    parts.push(`<div class="card"><div class="muted">Has hecho tus ${TARGET} sesiones de esta semana</div><div style="margin-top:2px">Descansa o, si estás con ganas, haz la sesión extra.</div></div>`);
+    if (tp.extra) parts.push(sessionCard(tp.extra, 'Opcional · 5.ª sesión', sessionFor(state, tp.extra)));
+    parts.push(nextRow('Adelantar la siguiente'));
   }
-  const ti = tp.todayItem;
-  const todayDone = ti && isDone(state, ti.key);
-  const todayDef = ti ? sessionFor(state, ti) : null;
-  let title = 'Hoy descansas';
-  if (ti) title = todayDone ? 'Sesión de hoy hecha' : `Hoy toca ${KIND[todayDef.code]}`;
-  parts.push(`<div><div class="muted">${niceDate(t)}</div><div class="title">${title}</div>
-    <div class="muted" style="margin-top:4px">${phaseLine(tp.info)}</div></div>
-    <div class="bar"><div style="width:${Math.max(3, ((tp.info.cw + 1) / 13) * 100)}%"></div></div>`);
-  if (ti && !todayDone && !state.current) parts.push(sessionCard(ti, `Hoy · ${KIND[todayDef.code]}`, todayDef));
-  if (todayDone) parts.push(`<div class="card row"><div><div class="muted">Completada</div><div style="margin-top:2px">${esc(todayDef.title)}</div></div><span class="acc">${ic('check')}</span></div>`);
-  tp.pending.forEach((p) => {
-    const def = sessionFor(state, p);
-    if (!state.current) parts.push(sessionCard(p, `Pendiente · ${DAY_NAMES[p.code] || ''} ${niceDate(p.date, false)}`, def));
-  });
-  parts.push(`<div><div class="muted" style="margin-bottom:8px">Esta semana</div>${weekDots(state, tp.week)}</div>`);
-  if (tp.next) {
-    const def = sessionFor(state, tp.next);
-    parts.push(`<button class="card row" style="width:100%;text-align:left" data-a="preview" data-key="${tp.next.key}" data-code="${tp.next.code}" data-week="${tp.next.week}" data-date="${tp.next.date}">
-      <div><div class="muted">Próximo · ${niceDate(tp.next.date)}</div><div style="font-weight:600;margin-top:2px">${esc(def.title)}</div></div>${ic('right')}</button>`);
+  if (tp.status === 'done') {
+    tp.doneToday.forEach((r) => parts.push(`<div class="card row"><div><div class="muted">Completada</div><div style="margin-top:2px">${esc(r.title)}</div></div><span class="acc">${ic('check')}</span></div>`));
+    if (!state.current) parts.push(nextRow('Próxima sesión'));
   }
-  parts.push(backupBanner());
+  parts.push(matchesBlock(), registro(), backupBanner());
   return `<div class="screen">${parts.join('')}</div>`;
 }
 
@@ -767,16 +818,18 @@ function previewView() {
   const def = sessionFor(state, it);
   const steps = prepSteps(def.steps);
   const info = weekInfo(it.week);
+  const fl = flow(state);
+  const canStart = !isDone(state, it.key) && !state.current && it.week === fl.pw && (it.code.startsWith('E') ? state.exam.active : !state.exam.active && fl.rw === (it.rw || 0));
   return `<div class="screen">
-    <div class="top"><button data-a="back" aria-label="Volver">${ic('left')}</button><span>${esc(def.exam ? 'Modo exámenes' : phaseLine(info))}</span><span style="width:20px"></span></div>
-    <div><div class="muted">${def.exam ? '' : niceDate(it.date)}</div><div class="title">${esc(def.title)}</div>
-      <div class="chips" style="margin-top:10px"><span class="chip">${def.minutes} min</span>${def.deload ? '<span class="chip acc">Descarga</span>' : ''}</div></div>
+    <div class="top"><button data-a="back" aria-label="Volver">${ic('left')}</button><span>${esc(def.exam ? 'Modo exámenes' : it.rw ? phaseLine(info, { rw: it.rw }) : phaseLine(info))}</span><span style="width:20px"></span></div>
+    <div><div class="muted">${esc(def.subtitle || '')}</div><div class="title">${esc(def.title)}</div>
+      <div class="chips" style="margin-top:10px"><span class="chip">${def.minutes} min</span>${def.deload ? '<span class="chip acc">Descarga</span>' : ''}${def.re ? '<span class="chip acc">Reenganche</span>' : ''}</div></div>
     <div class="list">${steps.map((s) => `<div class="li"><div class="grow">
       <div>${esc(s.type === 'checklist' ? s.title : stepName(s))}</div>
       <div class="muted small">${esc(stepDesc(s))}${s.type === 'strength' && s.sug?.kg ? ' · ' + kgf(s.sug.kg) + ' kg' : ''}</div>
       ${s.type === 'checklist' ? `<div class="muted small" style="margin-top:4px">${s.items.map((x) => esc(x.name)).join(' · ')}</div>` : ''}
     </div></div>`).join('')}</div>
-    ${!isDone(state, it.key) && !state.current ? `<button class="btn" data-a="start" data-key="${it.key}" data-code="${it.code}" data-week="${it.week}" data-date="${it.date}">${ic('play')} Empezar esta sesión</button>` : ''}
+    ${canStart ? `<button class="btn" data-a="start" ${itemAttrs(it)}>${ic('play')} Empezar esta sesión</button>` : ''}
     ${isDone(state, it.key) ? '<div class="muted" style="text-align:center">Sesión ya completada</div>' : ''}
   </div>`;
 }
@@ -784,13 +837,14 @@ function previewView() {
 // ---------- Pestaña Plan ----------
 function shortPhase(wi) {
   if (wi.cw === 0) return 'arranque';
-  if (wi.cw === 2 && wi.cycle === 1) return 'vuelta · tests el jueves';
-  if (wi.cw === 12) return 'descarga · tests el jueves';
+  if (wi.cw === 2 && wi.cycle === 1) return 'vuelta · tests';
+  if (wi.cw === 12) return 'descarga · tests';
   return { vuelta: 'vuelta', base: 'base', rend: 'rendimiento', descarga: 'descarga' }[wi.phase] || '';
 }
 
 function planView() {
-  const w = planWeek(state);
+  const fl = flow(state);
+  const w = fl.rw ? fl.retTarget : fl.pw;
   const info = weekInfo(Math.max(0, w));
   const first = info.cycle === 1 ? 0 : 13 + (info.cycle - 2) * 10;
   const last = info.cycle === 1 ? 12 : first + 9;
@@ -805,26 +859,35 @@ function planView() {
   }).join('');
   const labels = segs.map(([, , l, f]) => `<span style="flex:${f};text-align:center">${l}</span>`).join('');
   const t = today();
+  const recs = state.sessions.filter(isPlanRec);
+  const row = (k, c, label, done) => {
+    const it = { key: `${t}-${c}`, code: c, week: k, date: t, short: c === 'A' || c === 'B', re: false, rw: 0 };
+    const def = sessionFor(state, it);
+    return `<button class="li" style="padding:10px 0" data-a="preview" ${itemAttrs(it)}>
+      <div class="grow"><div>${esc(def.title)}</div><div class="muted small">${label}</div></div>${done ? `<span class="acc">${ic('check')}</span>` : ic('right')}</button>`;
+  };
   const list = weeks.map((k) => {
     const wi = weekInfo(k);
-    const isCur = k === w;
-    const sched = weekSchedule(state, k);
-    const done = sched.filter((s) => isDone(state, s.key)).length;
+    const isCur = k === w && !fl.rw;
+    const codes = daysForWeek(k, 5).map((c) => (c === 'J' && isTestWeek(k) ? 'T' : c)).sort((a, b) => (a === 'V') - (b === 'V'));
+    const mine = recs.filter((r) => r.week === k && !r.rw);
+    const done = mine.length;
     const head = `<button class="row" style="width:100%;text-align:left;padding:2px 0" data-a="week" data-w="${k}">
       <span style="${isCur ? 'font-weight:600' : ''}">Semana ${wi.cw} · ${shortPhase(wi)}</span>
-      <span class="${isCur ? 'acc' : 'muted'} small">${isCur ? 'Actual' : done ? `${done}/${sched.length}` : ''}</span></button>`;
+      <span class="${isCur ? 'acc' : 'muted'} small">${isCur ? 'Actual' : k === w ? 'Después de la vuelta' : done ? `${done} hecha${done > 1 ? 's' : ''}` : ''}</span></button>`;
     if (k !== open) return `<div class="card" style="padding:11px 14px${k < w ? ';opacity:.7' : ''}">${head}</div>`;
-    const rows = sched.map((s) => {
-      const def = sessionFor(state, s);
-      const st = isDone(state, s.key) ? `<span class="acc">${ic('check')}</span>` : s.date === t ? '<span class="acc small">Hoy</span>' : ic('right');
-      return `<button class="li" style="padding:10px 0" data-a="preview" data-key="${s.key}" data-code="${s.code}" data-week="${s.week}" data-date="${s.date}">
-        <div class="grow"><div>${DAY_NAMES[s.code]} · ${esc(def.title)}</div><div class="muted small">${niceDate(s.date, false)}${def.code === 'T' ? ' · tests' : ''}</div></div>${st}</button>`;
-    }).join('');
-    return `<div class="card ${isCur ? 'acc-border' : ''}" style="padding:11px 14px">${head}<div style="margin-top:6px">${rows || '<div class="muted small" style="padding:8px 0">Sin sesiones</div>'}</div></div>`;
+    let n = 0;
+    const rows = codes.map((c) => row(k, c, c === 'V' ? 'Opcional · 5.ª sesión' : `Sesión ${++n}${c === 'T' ? ' · tests' : ''}`,
+      mine.some((r) => r.code === c || (c === 'J' && r.code === 'T')))).join('');
+    const shortRows = ['A', 'B'].map((c) => row(k, c, 'Semana corta', mine.some((r) => r.code === c))).join('');
+    return `<div class="card ${isCur ? 'acc-border' : ''}" style="padding:11px 14px">${head}<div style="margin-top:6px">${rows}
+      <div class="muted small" style="margin-top:10px">Si la semana es corta, la app alterna estas dos con la de pista:</div>${shortRows}</div></div>`;
   }).join('');
   return `<div class="screen">
     <div class="title">Plan</div>
-    ${state.exam.active ? '<div class="banner">Modo exámenes activo: el calendario está congelado</div>' : ''}
+    ${state.exam.active ? '<div class="banner">Modo exámenes activo: el plan está en pausa</div>' : ''}
+    ${fl.rw ? `<div class="banner">${ic('bulb')}<span class="grow">Vuelta tras parón: semana ${fl.rw} de 2. Después sigues en la semana ${weekInfo(fl.retTarget).cw}.</span></div>` : ''}
+    <div class="muted small">No hay días fijos: haz las sesiones en orden cuando puedas. El plan avanza una semana por cada semana en la que entrenes al menos 2 días.</div>
     <div class="phasebar">${bar}</div>
     <div class="row muted" style="font-size:10px;gap:3px">${labels}</div>
     ${list}
@@ -854,7 +917,6 @@ function chartSvg(points) {
 function progresoView() {
   const keys = Object.keys(EX).filter((k) => !EX[k].bodyweight && history(state, k).some((e) => e.sets.some((x) => x.kg > 0)));
   const tests = testResults(state);
-  const testDate = fmtDate(addDays(mondayOfPlanWeek(state, 2), 3));
   let body = '';
   if (!keys.length) {
     body = `<div class="card empty">Aquí verás tu progreso cuando completes tu primera sesión de fuerza.</div>`;
@@ -876,7 +938,7 @@ function progresoView() {
         <div class="muted small">${e.sets.map((x) => `${x.reps}×${kgf(x.kg)}`).join(' · ')}</div></div></div>`).join('')}</div>`;
   }
   let testsHtml;
-  if (!tests.length) testsHtml = `<div class="muted small">Primer test: ${niceDate(testDate)} (semana 2). Segundo: semana 12.</div>`;
+  if (!tests.length) testsHtml = '<div class="muted small">Los tests llegan en la semana 2 y en la 12 del plan, en lugar de la sesión de pista.</div>';
   else {
     const a = tests[0], b = tests[tests.length - 1];
     const row = (label, f, unit) => {
@@ -897,16 +959,18 @@ function ajustesView() {
   if (ui.sub === 'inc') return incView();
   if (ui.sub === 'subs') return subsView();
   const s = state.settings;
+  const fl = flow(state);
   const sw = (on, a) => `<button class="sw ${on ? 'on' : ''}" data-a="${a}" aria-pressed="${on}" aria-label="Cambiar"></button>`;
   const exp = state.lastExport ? `Última: ${niceDate(fmtDate(new Date(state.lastExport)), false)}` : 'Nunca';
   return `<div class="screen"><div class="title">Ajustes</div>
     <div class="sec">Plan</div>
     <div class="list">
-      <div class="li"><div class="grow"><div>Días por semana</div><div class="muted small">El 5.º día (viernes) empieza en la fase base</div></div>
-        <div class="seg"><button class="${s.days === 4 ? 'on' : ''}" data-a="days" data-v="4">4</button><button class="${s.days === 5 ? 'on' : ''}" data-a="days" data-v="5">5</button></div></div>
-      <div class="li"><div class="grow"><div>Modo exámenes</div><div class="muted small">${state.exam.active ? 'Activo desde el ' + niceDate(state.exam.since, false) : 'Congela el calendario'}</div></div>${sw(state.exam.active, 'exam')}</div>
-      <div class="li"><div class="grow"><div>Fecha de inicio</div><div class="muted small">Semana 0 = la semana de esta fecha</div></div>
-        <input type="date" data-input="startDate" value="${s.startDate}" style="width:auto;padding:8px 10px"></div>
+      <div class="li"><div class="grow"><div>Semana del plan</div><div class="muted small">${esc(phaseLine(weekInfo(fl.pw), fl))}. Cámbiala solo si no cuadra</div></div>
+        <div class="stp" style="width:118px;height:42px"><button data-a="pw" data-d="-1" style="height:42px" aria-label="Semana anterior">${ic('minus')}</button>
+        <span style="flex:1;text-align:center;font-weight:600">${weekInfo(fl.pw).cw}</span>
+        <button data-a="pw" data-d="1" style="height:42px" aria-label="Semana siguiente">${ic('plus')}</button></div></div>
+      <div class="li"><div class="grow"><div>Objetivo semanal</div><div class="muted small">${TARGET} sesiones. Con las ${TARGET} hechas, la app te ofrece una 5.ª opcional</div></div></div>
+      <div class="li"><div class="grow"><div>Modo exámenes</div><div class="muted small">${state.exam.active ? 'Activo desde el ' + niceDate(state.exam.since, false) : 'Pone el plan en pausa'}</div></div>${sw(state.exam.active, 'exam')}</div>
     </div>
     <div class="sec">Ejercicios</div>
     <div class="list">
@@ -984,13 +1048,20 @@ function render() {
   if (ui.toast) {
     html += `<div class="toast"><span>${esc(ui.toast.text)}</span>${ui.toast.actionLabel ? `<button class="link" data-a="toastAct" style="padding:0">${esc(ui.toast.actionLabel)}</button>` : ''}</div>`;
   }
+  html += matchHtml();
   html += dialogHtml();
   root.innerHTML = html;
   if (ui.view === 'session') lockOn(); else lockOff();
 }
 
 // ---------- Acciones ----------
-function itemFrom(d) { return { key: d.key, code: d.code, week: Number(d.week), date: d.date }; }
+function itemFrom(d) {
+  return { key: d.key, code: d.code, week: Number(d.week), date: d.date, short: d.short === '1', re: d.re === '1', rw: Number(d.rw || 0) };
+}
+// Atributos de un botón que abre o empieza una sesión
+function itemAttrs(it) {
+  return `data-key="${it.key}" data-code="${it.code}" data-week="${it.week}" data-date="${it.date}" data-short="${it.short ? 1 : 0}" data-re="${it.re ? 1 : 0}" data-rw="${it.rw || 0}"`;
+}
 
 function askExit() {
   dialog({ title: '¿Salir de la sesión?', text: 'Tu progreso se guarda y puedes continuar desde Hoy.', okLabel: 'Salir', cancelLabel: 'Seguir entrenando',
@@ -1051,7 +1122,7 @@ const A = {
     const i = Number(d.i);
     state.settings.useFemoral = !state.settings.useFemoral;
     const c = cur();
-    const def = sessionFor(state, { key: c.key, code: c.code, week: c.week, date: c.date });
+    const def = sessionFor(state, c.item || { key: c.key, code: c.code, week: c.week, date: c.date });
     if (def.steps.length === c.steps.length) { c.steps[i] = prepSteps([def.steps[i]])[0]; delete c.logs[i]; }
     commit(); toast(`Cambiado a ${stepName(c.steps[i]).toLowerCase()}`);
   },
@@ -1087,14 +1158,36 @@ const A = {
   dlgCancel: () => { ui.dialog = null; render(); },
   toastAct: () => { const t = ui.toast; ui.toast = null; t?.onAction?.(); render(); },
 
-  days: (d) => {
-    state.settings.days = Number(d.v); commit();
-    if (state.settings.days === 5 && weekInfo(planWeek(state)).cw < 3) toast('El viernes de pista aeróbica empieza en la fase base (semana 3)');
+  pw: (d) => {
+    const cur0 = planWeek(state);
+    if (cur0 + Number(d.d) < 0) return;
+    state.flow.week += Number(d.d); commit();
+  },
+  cal: (d) => { ui.calMonth = Math.min(0, ui.calMonth + Number(d.d)); render(); },
+  matchOpen: () => { ui.match = { sport: 'futbol', day: 'hoy', minutes: 90 }; pushNav(); render(); },
+  matchSet: (d) => {
+    ui.match[d.f] = d.v;
+    if (d.f === 'sport') ui.match.minutes = d.v === 'futbol' ? 90 : 60;
+    render();
+  },
+  matchMin: (d) => { ui.match.minutes = Math.max(15, Math.min(240, (ui.match.minutes || 0) + Number(d.d))); render(); },
+  matchCancel: () => { ui.match = null; render(); },
+  matchSave: () => {
+    const m = ui.match;
+    const date = m.day === 'ayer' ? shiftDate(today(), -1) : today();
+    state.matches.push({ date, sport: m.sport, minutes: m.minutes });
+    ui.match = null; commit(); toast('Partido apuntado');
+  },
+  matchDel: (d) => {
+    const k = Number(d.k), m = state.matches[k];
+    if (!m) return;
+    state.matches.splice(k, 1); commit();
+    toast('Partido borrado', 'Deshacer', () => { state.matches.push(m); save(state); });
   },
   exam: () => {
     if (!state.exam.active) {
       const info = weekInfo(Math.max(0, planWeek(state)));
-      dialog({ title: 'Activar modo exámenes', text: `El calendario se congela en: ${phaseLine(info)}. Tendrás 2 sesiones cortas por semana y una tercera opcional.`,
+      dialog({ title: 'Activar modo exámenes', text: `El plan se queda en pausa en: ${phaseLine(info)}. Tendrás 2 sesiones cortas por semana y una tercera opcional.`,
         okLabel: 'Activar', onOk: () => { setExamMode(state, true); } });
     } else {
       dialog({ title: 'Desactivar modo exámenes', text: 'Vuelves al plan donde lo dejaste. Si han pasado más de 3 semanas, retrocedes una semana para readaptarte.',
@@ -1207,7 +1300,7 @@ document.addEventListener('change', (e) => {
     lg.draft = dr; commit();
   } else if (f === 'note') { cur().note = el.value; save(state); }
   else if (f === 'progressKey') { ui.progressKey = el.value; render(); }
-  else if (f === 'startDate' && el.value) { state.settings.startDate = el.value; commit(); toast('Fecha de inicio cambiada'); }
+  else if (f === 'matchMin' && ui.match) { ui.match.minutes = Math.max(15, Math.min(240, Math.round(num(el.value)) || 90)); render(); }
 });
 
 document.addEventListener('input', (e) => { if (e.target.dataset?.input === 'note' && state.current) { state.current.note = e.target.value; save(state); } });
@@ -1272,6 +1365,7 @@ document.addEventListener('visibilitychange', () => {
 function pushNav() { try { history.pushState({ n: Date.now() }, ''); } catch (e) { /* nada */ } }
 window.addEventListener('popstate', () => {
   if (ui.dialog) { ui.dialog = null; render(); pushNav(); return; }
+  if (ui.match) { ui.match = null; render(); return; }
   if (ui.showList) { ui.showList = false; render(); pushNav(); return; }
   if (ui.view === 'session') { askExit(); pushNav(); return; }
   if (ui.view === 'summary') { ui.view = 'session'; render(); pushNav(); return; }

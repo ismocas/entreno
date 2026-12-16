@@ -406,14 +406,98 @@ export function daysForWeek(w, days) {
   return list;
 }
 
+// Semana con tests (la 2 del primer ciclo y la 12 de cada ciclo)
+export function isTestWeek(w) {
+  const info = weekInfo(w);
+  return info.cw === 12 || (info.cw === 2 && info.cycle === 1);
+}
+
 export function buildSession(w, code, opts = {}) {
   const info = weekInfo(w);
-  if ((info.cw === 2 && info.cycle === 1 || info.cw === 12) && code === 'J') return tests();
+  if (code === 'T') return tests();
   if (info.phase === 'descarga') {
     const refWeek = info.cw === 7 ? 6 : 11;
     return deload(BUILDERS[code](info.base, refWeek, opts));
   }
   return BUILDERS[code](info.phase, info.cw, opts);
+}
+
+// Fase y semana de contenido de una semana del plan (las descargas usan la semana anterior como base)
+function contentOf(w) {
+  const info = weekInfo(Math.max(0, w));
+  let phase = info.phase === 'descarga' ? info.base : info.phase;
+  let week = info.phase === 'descarga' ? (info.cw === 7 ? 6 : 11) : info.cw;
+  if (phase === 'antes') { phase = 'vuelta'; week = 1; }
+  return { info, phase, week };
+}
+
+// ---------- Vuelta tras un parón largo (2 semanas con el contenido de la fase de vuelta, sin tests) ----------
+export function buildReturn(rw, code, opts = {}) {
+  const s = BUILDERS[code]('vuelta', rw, opts);
+  return { ...s, subtitle: 'Vuelta tras parón · ' + s.subtitle };
+}
+
+// ---------- Semanas cortas: cuerpo completo A y B ----------
+// Toman los ejercicios, series y repeticiones de la fase en curso, así que la progresión de pesos es la misma.
+export function buildShort(letter, w, opts = {}, rw = 0) {
+  const { info, phase, week } = rw ? { info: { phase: 'vuelta' }, phase: 'vuelta', week: rw } : contentOf(w);
+  const L = BUILDERS.L(phase, week, opts), X = BUILDERS.X(phase, week, opts), S = BUILDERS.S(phase, week, opts);
+  const by = (sess, f) => sess.steps.find(f);
+  const three = (st) => ({ ...st, sets: Math.min(3, st.sets) });
+  let session;
+  if (letter === 'A') {
+    session = { code: 'A', title: 'Cuerpo completo A', subtitle: 'Semana corta · fuerza y bici', minutes: 70,
+      steps: [WU.completo(),
+        by(L, (s) => s.type === 'power'),
+        three(by(L, (s) => s.key === 'sentadilla')),
+        three(by(X, (s) => s.key === 'press')),
+        three(by(X, (s) => s.key === 'jalon')),
+        by(L, (s) => s.type === 'hold' && s.name.includes('Copenhague')),
+        by(X, (s) => s.type === 'intervals'),
+        CD.completo()] };
+  } else {
+    session = { code: 'B', title: 'Cuerpo completo B', subtitle: 'Semana corta · fuerza y circuito', minutes: 70,
+      steps: [WU.completo(),
+        by(S, (s) => s.type === 'power'),
+        three(by(S, (s) => s.key === 'trapbar')),
+        by(S, (s) => s.type === 'dominadas'),
+        three(by(X, (s) => s.key === 'remo')),
+        by(L, (s) => s.key === 'nordico' || s.key === 'femoral'),
+        by(S, (s) => s.type === 'circuit'),
+        CD.completo()] };
+  }
+  return info.phase === 'descarga' ? deload(session) : session;
+}
+
+// ---------- Sesión de reenganche (tras 7-27 días sin entrenar) ----------
+// Una serie menos, RIR +1 y en pista menos repeticiones y sin sprints al máximo.
+export function reengage(session) {
+  const less = (n, min = 1) => Math.max(min, n - 1);
+  const third = (n) => Math.max(1, Math.round(n * 2 / 3));
+  const steps = session.steps.map((s) => {
+    const c = { ...s, re: true };
+    switch (s.type) {
+      case 'strength': case 'bodyweight':
+        c.sets = less(s.sets, 2);
+        if (s.rir !== null && s.rir !== undefined) { c.rir = s.rir + 1; c.rirText = String(s.rir + 1); }
+        break;
+      case 'dominadas': c.sets = less(s.sets, 2); break;
+      case 'hold': c.sets = less(s.sets); break;
+      case 'power': c.sets = less(s.sets, 2); break;
+      case 'sprint':
+        if (s.test) break;
+        if (s.series > 1) c.series = less(s.series); else c.reps = third(s.reps);
+        c.intensity = '85-90 %'; break;
+      case 'intervals':
+        if (s.sets > 1) { c.sets = third(s.sets); c.desc = `${s.desc} · reenganche: solo ${c.sets} bloque${c.sets > 1 ? 's' : ''}`; }
+        else if (s.reps > 1) { c.reps = third(s.reps); c.desc = `${s.desc} · reenganche: solo ${Math.round(c.reps / 2)} min`; }
+        else { c.work = Math.round(s.work * 2 / 3 / 60) * 60; c.desc = `${s.desc} · reenganche: solo ${c.work / 60} min`; }
+        break;
+      case 'circuit': c.rounds = less(s.rounds); break;
+    }
+    return c;
+  });
+  return { ...session, steps, subtitle: 'Reenganche · ' + session.subtitle, re: true };
 }
 
 // ---------- Modo exámenes ----------
@@ -422,10 +506,7 @@ function findStep(phase, week, code, key, opts) {
 }
 
 export function buildExam(n, w, opts = {}) {
-  const info = weekInfo(Math.max(0, w));
-  let phase = info.phase === 'descarga' ? info.base : info.phase;
-  let week = info.phase === 'descarga' ? (info.cw === 7 ? 6 : 11) : info.cw;
-  if (phase === 'antes') { phase = 'vuelta'; week = 1; }
+  const { phase, week } = contentOf(w);
   const pick = (code, key, sets) => ({ ...findStep(phase, week, code, key, opts), sets });
   if (n === 1) {
     return { code: 'E1', title: 'Exámenes · cuerpo completo', subtitle: 'Modo exámenes', minutes: 45, exam: true,
