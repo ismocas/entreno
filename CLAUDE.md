@@ -27,8 +27,10 @@ Lo personal va allí, nunca aquí.
 
 ## Estilo visual
 
-Tema oscuro, minimalista y "premium": fondo `#0B0B0C`, acento verde lima `#C8F25A`.
-Logo: corona de olivo con antorcha, negro sobre lima (`icons/kleos.svg`).
+Tema oscuro, minimalista y "premium" (desde `entreno-v8`): fondo negro cálido `#0C0B0A`, acento cobre `#E0905F`.
+El cobre se reserva para lo importante (botón principal, progreso y lo clave dentro de la sesión);
+menús, selectores, interruptores y calendario van en neutros. Colores en las variables de `:root` (`css/styles.css`).
+Logo: corona de olivo con antorcha, negro sobre cobre (`icons/kleos.svg`; los PNG se generan a partir de él).
 
 ## Estructura técnica
 

@@ -871,7 +871,7 @@ function planView() {
     ? [[0, 0, 'Arranque', 1], [1, 2, 'Vuelta', 2], [3, 6, 'Base', 4], [7, 7, 'Desc.', 1], [8, 11, 'Rendim.', 4], [12, 12, 'Desc.', 1]]
     : [[first, first + 3, 'Base', 4], [first + 4, first + 4, 'Desc.', 1], [first + 5, first + 8, 'Rendim.', 4], [first + 9, first + 9, 'Desc.', 1]];
   const bar = segs.map(([a, b, , f]) => {
-    const col = w > b ? 'var(--acc)' : w >= a ? 'rgba(200,242,90,.55)' : '#2A2A2E';
+    const col = w > b ? 'var(--acc)' : w >= a ? 'rgba(224,144,95,.5)' : '#2C2826';
     return `<div style="flex:${f};background:${col}"></div>`;
   }).join('');
   const labels = segs.map(([, , l, f]) => `<span style="flex:${f};text-align:center">${l}</span>`).join('');
@@ -924,11 +924,11 @@ function chartSvg(points) {
   const pts = points.map((p, k) => `${x(k).toFixed(1)},${y(p.e1rm).toFixed(1)}`).join(' ');
   const lk = points.length - 1;
   return `<svg viewBox="0 0 ${W} ${H + 16}" width="100%" role="img" aria-label="Evolución del máximo estimado">
-    <line x1="0" y1="${H - pad}" x2="${W}" y2="${H - pad}" stroke="#26262A" stroke-width="0.5"/>
-    <polyline fill="none" stroke="#C8F25A" stroke-width="2" stroke-linejoin="round" points="${pts}"/>
-    <circle cx="${x(lk)}" cy="${y(points[lk].e1rm)}" r="3.5" fill="#C8F25A"/>
-    <text x="0" y="${H + 12}" fill="#6E6E74" font-size="10">${niceDate(points[0].date, false)}</text>
-    <text x="${W}" y="${H + 12}" fill="#6E6E74" font-size="10" text-anchor="end">${niceDate(points[lk].date, false)}</text></svg>`;
+    <line x1="0" y1="${H - pad}" x2="${W}" y2="${H - pad}" stroke="#282522" stroke-width="0.5"/>
+    <polyline fill="none" stroke="#E0905F" stroke-width="2" stroke-linejoin="round" points="${pts}"/>
+    <circle cx="${x(lk)}" cy="${y(points[lk].e1rm)}" r="3.5" fill="#E0905F"/>
+    <text x="0" y="${H + 12}" fill="#716C66" font-size="10">${niceDate(points[0].date, false)}</text>
+    <text x="${W}" y="${H + 12}" fill="#716C66" font-size="10" text-anchor="end">${niceDate(points[lk].date, false)}</text></svg>`;
 }
 
 function progresoView() {
