@@ -63,6 +63,18 @@ svg.i { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-widt
 .dot.done { background: var(--acc); color: var(--acc-ink); }
 .dot.miss { border: 0.5px dashed #5a5a60; }
 .dot svg.i { width: 16px; height: 16px; stroke-width: 2.4; }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px 4px; text-align: center; font-size: 13px; }
+.cal .h { color: var(--dim); font-size: 11px; }
+.cal .d { width: 34px; height: 34px; margin: 0 auto; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--muted); }
+.cal .d.tr { background: var(--acc); color: var(--acc-ink); font-weight: 600; }
+.cal .d.mt { box-shadow: inset 0 0 0 1.5px var(--acc); color: var(--text); }
+.cal .d.tr.mt { box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--acc); }
+.cal .d.td:not(.tr) { box-shadow: inset 0 0 0 1px var(--text2); color: var(--text); }
+.cal .d.td.mt:not(.tr) { box-shadow: inset 0 0 0 1.5px var(--acc); }
+.cal .d.fu { color: var(--faint); }
+.lg { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; margin-right: 4px; }
+.lg.tr { background: var(--acc); }
+.lg.mt { box-shadow: inset 0 0 0 1.5px var(--acc); }
 
 .li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 13px 0; border-bottom: 0.5px solid var(--line); width: 100%; text-align: left; }
 .li:last-child { border-bottom: 0; }

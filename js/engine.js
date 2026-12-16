@@ -1,5 +1,5 @@
 // Calendario, progresión de pesos y estadísticas.
-import { EX, EQUIP, DAY_INDEX, weekInfo, daysForWeek, buildSession, buildExam } from './plan.js';
+import { EX, EQUIP, weekInfo, isTestWeek, buildSession, buildExam, buildShort, buildReturn, reengage } from './plan.js';
 
 // ---------- Fechas (siempre en hora local, formato YYYY-MM-DD) ----------
 export const DAY_MS = 86400000;
@@ -21,32 +21,83 @@ export function niceDate(s, withDay = true) {
   return withDay ? `${WDAYS[d.getDay()][0].toUpperCase()}${WDAYS[d.getDay()].slice(1)}, ${base}` : base;
 }
 
-// ---------- Calendario del plan ----------
-// Semana del plan para una fecha real, teniendo en cuenta el modo exámenes
-export function planWeek(state, dateStr = today()) {
-  if (state.exam.active) return state.exam.frozenWeek;
-  return weeksBetween(parseDate(state.settings.startDate), parseDate(dateStr)) - state.frozenWeeks;
+// ---------- Registro de entrenamientos ----------
+// No hay días fijos: la app mira qué has entrenado de verdad. Un día sin sesión guardada es un día sin entrenar.
+export const TARGET = 4; // sesiones objetivo por semana (la 5.ª, pista aeróbica, es opcional)
+const NORMAL = ['L', 'X', 'J', 'S'];
+const SHORT = ['A', 'J', 'B'];
+const HARD = new Set(['L', 'J', 'T', 'S', 'A', 'B']); // piernas o sprints: al día siguiente, nada de piernas ni pista
+export const isPlanRec = (s) => !s.exam && !String(s.code || '').startsWith('E');
+export const weekStart = (dateStr) => fmtDate(mondayOf(parseDate(dateStr)));
+export const shiftDate = (dateStr, n) => fmtDate(addDays(parseDate(dateStr), n));
+const daysOff = (a, b) => dayDiff(a, b) - 1; // días sin entrenar entre dos entrenos
+
+// Días con algún entrenamiento guardado (plan o exámenes; los partidos no cuentan)
+export function trainingDates(state) {
+  return [...new Set(state.sessions.map((s) => s.date))].sort();
+}
+const byDate = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.finishedAt || 0) - (b.finishedAt || 0));
+const planRecs = (state) => state.sessions.filter(isPlanRec).sort(byDate);
+
+function cycleStart(w) { return w <= 12 ? 1 : 13 + Math.floor((w - 13) / 10) * 10; }
+function returnTarget(w) { return w <= 12 ? 3 : cycleStart(w); }
+
+// Posición en el plan, recalculada desde el historial.
+// · El plan avanza una semana por cada semana real (lunes a domingo) con 2 o más sesiones.
+// · La semana de tests no termina hasta que haces los tests.
+// · 14-27 días sin entrenar: una semana atrás. 28 o más: 2 semanas de vuelta y luego al inicio de la fase base.
+// Si hoy aún no has entrenado, se calcula como si fueras a entrenar hoy.
+export function flow(state, t = today()) {
+  const f = state.flow || { since: weekStart(t), week: 0 };
+  let pw = f.week, retLeft = 0, retTarget = 0, tDone = false, weekCount = 0;
+  const all = trainingDates(state);
+  const perDay = {};
+  for (const s of state.sessions) if (isPlanRec(s)) (perDay[s.date] = perDay[s.date] || []).push(s);
+  let prev = [...all].reverse().find((d) => d < f.since) || null;
+  const trainedToday = all.includes(t);
+  for (let d = f.since; d <= t; d = shiftDate(d, 1)) {
+    const real = all.includes(d);
+    if (real || d === t) {
+      if (prev && (real || !trainedToday)) {
+        const off = daysOff(prev, d);
+        if (off >= 28) {
+          if (retLeft) retLeft = 2;
+          else if (pw <= 2) pw = Math.min(pw, 1);
+          else { retLeft = 2; retTarget = returnTarget(pw); tDone = false; }
+        } else if (off >= 14) {
+          if (retLeft) retLeft = 2;
+          else { const np = Math.max(Math.min(pw, cycleStart(pw)), pw - 1); if (np !== pw) { pw = np; tDone = false; } }
+        }
+      }
+      if (real) prev = d;
+    }
+    const recs = d <= t ? perDay[d] || [] : [];
+    weekCount += recs.length;
+    if (recs.some((r) => r.code === 'T')) tDone = true;
+    if (d < t && parseDate(d).getDay() === 0) { // fin de semana real
+      if (weekCount >= 2) {
+        if (retLeft) { retLeft -= 1; if (!retLeft) { pw = retTarget; tDone = false; } }
+        else if (!(isTestWeek(pw) && !tDone)) { pw += 1; tDone = false; }
+      }
+      weekCount = 0;
+    }
+  }
+  return { pw: Math.max(0, pw), rw: retLeft ? 3 - retLeft : 0, retTarget, tDone };
 }
 
-// Fecha real del lunes de una semana del plan (solo tiene sentido fuera del modo exámenes)
-export function mondayOfPlanWeek(state, w) {
-  return addDays(mondayOf(parseDate(state.settings.startDate)), (w + state.frozenWeeks) * 7);
-}
+export function planWeek(state, dateStr = today()) { return flow(state, dateStr).pw; }
 
 export function sessionOpts(state) { return { useFemoral: !!state.settings.useFemoral }; }
 
-// Sesiones programadas de una semana: [{key, code, date, week}]
-export function weekSchedule(state, w) {
-  const start = parseDate(state.settings.startDate);
-  const monday = mondayOfPlanWeek(state, w);
-  return daysForWeek(w, state.settings.days)
-    .map((code) => ({ key: `${w}-${code}`, code, week: w, date: fmtDate(addDays(monday, DAY_INDEX[code])) }))
-    .filter((s) => w !== 0 || parseDate(s.date) >= start);
-}
-
+// item: {key, code, week, date, short, re, rw}
 export function sessionFor(state, item) {
-  if (item.code.startsWith('E')) return buildExam(Number(item.code[1]), item.week, sessionOpts(state));
-  return buildSession(item.week, item.code, sessionOpts(state));
+  const o = sessionOpts(state);
+  if (item.code.startsWith('E')) return buildExam(Number(item.code[1]), item.week, o);
+  let s;
+  if (item.code === 'A' || item.code === 'B') s = buildShort(item.code, item.week, o, item.rw || 0);
+  else if (item.rw && item.code !== 'T') s = buildReturn(item.rw, item.code, o);
+  else s = buildSession(item.week, item.code, o);
+  return item.re ? reengage(s) : s;
 }
 
 export function isDone(state, key) { return state.sessions.some((s) => s.key === key); }
@@ -59,14 +110,26 @@ export function setExamMode(state, on) {
   if (on && !state.exam.active) {
     state.exam = { active: true, since: t, frozenWeek: planWeek(state, t) };
   } else if (!on && state.exam.active) {
-    const elapsed = weeksBetween(parseDate(state.exam.since), parseDate(t));
     const long = dayDiff(state.exam.since, t) > 21;
-    state.frozenWeeks += elapsed + (long ? 1 : 0);
+    if (long && state.flow) state.flow.week -= 1;
     state.exam = { active: false, since: null, frozenWeek: null };
     return long;
   }
   return false;
 }
+
+// Semanas seguidas con al menos 2 sesiones (la actual cuenta si ya las tiene)
+export function weekStreak(state, t = today()) {
+  const counts = {};
+  for (const s of state.sessions) { const w = weekStart(s.date); counts[w] = (counts[w] || 0) + 1; }
+  let w = weekStart(t), n = 0;
+  if ((counts[w] || 0) >= 2) n++;
+  for (w = shiftDate(w, -7); (counts[w] || 0) >= 2; w = shiftDate(w, -7)) n++;
+  return n;
+}
+
+// Días con partido apuntado
+export function matchOn(state, dateStr) { return (state.matches || []).filter((m) => m.date === dateStr); }
 
 // ---------- Progresión de pesos ----------
 export function incrementFor(state, key) {
@@ -87,6 +150,14 @@ export function history(state, key) {
   return out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 }
 
+// Mayor tramo sin entrenar desde una fecha hasta hoy (contando hoy como día de entreno)
+export function longestGap(state, fromDate, t = today()) {
+  if (!fromDate || fromDate >= t) return { days: 0, pct: 0 };
+  let prev = fromDate, days = 0;
+  for (const d of [...trainingDates(state).filter((x) => x > fromDate && x < t), t]) { days = Math.max(days, daysOff(prev, d)); prev = d; }
+  return { days, pct: days >= 28 ? 15 : days >= 14 ? 10 : days >= 7 ? 5 : 0 };
+}
+
 // Sugerencia de peso para la siguiente sesión.
 // target = prescripción de la sesión que se va a hacer ({repMin, repMax, rir, deload})
 export function suggest(state, key, target, extraEntry) {
@@ -102,6 +173,11 @@ export function suggest(state, key, target, extraEntry) {
   }
   const sets = last.sets.filter((x) => x.reps > 0);
   const w = Math.min(...sets.map((x) => x.kg));
+  // Primera vez tras un parón: −5 % (7-13 días sin entrenar), −10 % (14-27) o −15 % (28 o más)
+  const gap = longestGap(state, hist[hist.length - 1].date);
+  if (gap.pct) {
+    return { kg: Math.max(inc, roundTo(w * (1 - gap.pct / 100), inc)), trend: 'down', reason: `Vuelves tras ${gap.days} días sin entrenar: −${gap.pct} %`, last };
+  }
   if (target?.deload) return { kg: w, trend: 'eq', reason: 'Descarga: mismo peso, más cómodo', last };
 
   const t = last.target;
@@ -185,22 +261,61 @@ export function dropPct(times) {
 }
 
 // ---------- Hoy ----------
+// Qué toca hoy según lo que has entrenado: orden de sesiones, semanas cortas, reenganche y descanso.
 export function todayPlan(state) {
   const t = today();
-  const w = planWeek(state, t);
+  const fl = flow(state, t);
+  const w = fl.pw;
   const info = weekInfo(w);
   if (state.exam.active) {
     const items = [1, 2, 3].map((n) => ({ key: examKey(n, t), code: 'E' + n, week: w, date: t, optional: n === 3 }));
-    return { mode: 'exam', week: w, info, items };
+    return { mode: 'exam', week: w, info, fl, items };
   }
-  if (w < 0) {
-    const first = weekSchedule(state, 0)[0] || weekSchedule(state, 1)[0];
-    return { mode: 'before', week: w, info, next: first, startDate: state.settings.startDate };
+  const recs = planRecs(state);
+  const doneToday = recs.filter((s) => s.date === t);
+  const ws = weekStart(t);
+  const weekRecs = recs.filter((s) => s.date >= ws && s.date <= t);
+  const weekCount = weekRecs.length;
+  const lastDay = [...trainingDates(state)].reverse().find((d) => d < t) || null;
+  const off = lastDay ? daysOff(lastDay, t) : null;
+  const re = !doneToday.length && off !== null && off >= 7 && off < 28 && !fl.rw;
+
+  // Semana corta: jueves o más tarde sin entrenar, sábado o domingo con 1 sesión, o 3 o menos en los últimos 14 días
+  const wd = (parseDate(t).getDay() + 6) % 7;
+  const last14 = trainingDates(state).filter((d) => d < t && dayDiff(d, t) <= 14).length;
+  const short = weekCount < TARGET && (weekRecs.some((s) => s.short) || (wd >= 3 && weekCount === 0) || (wd >= 5 && weekCount <= 1) || last14 <= 3);
+
+  // Orden de sesiones: sigue a la última que hiciste
+  const rot = recs.filter((s) => ['L', 'X', 'J', 'S', 'T', 'A', 'B'].includes(s.code));
+  const lastRot = rot[rot.length - 1];
+  const asJ = (c) => (c === 'T' ? 'J' : c);
+  let code;
+  if (short) {
+    const ls = [...rot].reverse().find((s) => s.short);
+    code = ls ? SHORT[(SHORT.indexOf(asJ(ls.code)) + 1) % 3] : 'A';
+  } else {
+    code = !lastRot || lastRot.short || !NORMAL.includes(asJ(lastRot.code)) ? 'L' : NORMAL[(NORMAL.indexOf(asJ(lastRot.code)) + 1) % 4];
   }
-  const sched = weekSchedule(state, w);
-  const todayItem = sched.find((s) => s.date === t);
-  const pending = sched.filter((s) => s.date < t && !isDone(state, s.key));
-  let next = sched.find((s) => s.date > t && !isDone(state, s.key));
-  if (!next) next = weekSchedule(state, w + 1).find((s) => !isDone(state, s.key));
-  return { mode: 'normal', week: w, info, sched, todayItem, pending, next };
+  if (code === 'J' && isTestWeek(w) && !fl.tDone && !fl.rw && !re) code = 'T';
+  const mk = (c, extra = {}) => ({ key: `${t}-${c}`, code: c, week: w, date: t, short: short && c !== 'V', re, rw: fl.rw, ...extra });
+  const item = mk(code);
+
+  // ¿Descanso?
+  const yesterday = shiftDate(t, -1);
+  const busy = new Set([...trainingDates(state), ...(state.matches || []).map((m) => m.date)]);
+  let streak = 0;
+  for (let d = yesterday; busy.has(d); d = shiftDate(d, -1)) streak++;
+  const hardY = recs.some((s) => s.date === yesterday && HARD.has(s.code)) ? 'session' : matchOn(state, yesterday).length ? 'match' : null;
+  let status = 'train', rest = null;
+  if (doneToday.length) status = 'done';
+  else if (weekCount >= TARGET) status = 'complete';
+  else if (streak >= 3) { status = 'rest'; rest = `Llevas ${streak} días seguidos entrenando: hoy toca descansar.`; }
+  else if (hardY && code !== 'X') {
+    status = 'rest';
+    rest = hardY === 'match' ? 'Ayer jugaste un partido: hoy nada de piernas ni sprints, descansa.' : 'Ayer hiciste piernas o pista y hoy te toca otra sesión con piernas o sprints: mejor descansa.';
+  }
+  // 5.ª sesión opcional: pista aeróbica, con las 4 hechas y desde la fase base
+  const extraOk = weekCount >= TARGET && !fl.rw && (info.cycle > 1 || info.cw >= 3) && !weekRecs.some((s) => s.code === 'V');
+  const extra = extraOk ? mk('V', { short: false, re: false }) : null;
+  return { mode: 'normal', week: w, info, fl, item, status, rest, extra, weekCount, short, re, off, doneToday, target: TARGET };
 }
