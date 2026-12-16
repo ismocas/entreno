@@ -22,7 +22,7 @@
       </g>
     </g>
   </defs>
-  <rect width="512" height="512" rx="114" fill="#C8F25A"/>
+  <rect width="512" height="512" rx="114" fill="#E0905F"/>
   <use xlink:href="#h" href="#h"/>
   <use xlink:href="#h" href="#h" transform="translate(512 0) scale(-1 1)"/>
   <g transform="translate(256 258) scale(0.52) translate(-256 -256)" fill="#0B0B0C">
