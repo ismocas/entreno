@@ -63,6 +63,17 @@ No hay días fijos: todo se recalcula a partir de las sesiones guardadas (un dí
 - Partidos (fútbol/pádel): se apuntan aparte (`matches`), no cuentan como sesión.
 - Datos guardados (versión 2): `flow` = `{since, week}` (semana del plan en ese lunes) y `matches`.
 
+## Entrenar fuera del gimnasio o de la pista (desde `entreno-v7`)
+
+- Cada sesión se puede hacer en otro sitio: fuerza en **Gimnasio · Mancuernas · Sin material**
+  y carrera en **Pista · Calle** (`settings.placeStrength` y `settings.placeRun`; la app recuerda la última elección).
+- `adaptPlace()` en `js/plan.js` cambia cada ejercicio por su sustituto (tabla `SUB`), manteniendo series, RIR y descansos.
+  Con mancuernas, press, remo, militar y búlgara comparten historial con el gimnasio; el resto lleva su propio historial.
+  Sin material: 12-20 repeticiones en piernas y 10-15 en tren superior, sin saltos (techo bajo) y sin goma elástica.
+- Calle: todo por tiempo (solo móvil, terreno llano), sprints sin cronómetro. Los tests solo en pista:
+  si tocan estando en la calle se aplazan (`owed`) sin frenar el plan.
+- Nunca pongas en este repositorio nombres de sitios o casas del usuario: usa nombres genéricos.
+
 ## Reglas para no romper nada
 
 - **Cada vez que cambies cualquier archivo de la app, sube `VERSION` en `sw.js`**
@@ -72,7 +83,7 @@ No hay días fijos: todo se recalcula a partir de las sesiones guardadas (un dí
   No cambies la estructura guardada sin una migración y sin avisarle antes.
 - Si tocas el plan o la técnica, comprueba que todas las sesiones siguen construyéndose sin errores:
   semanas 0-12 y siguientes ciclos, las 5 sesiones, descargas, tests, semanas cortas (A/B), reenganche,
-  vuelta tras parón, modo exámenes (E1-E3) y la sustitución curl nórdico / femoral.
+  vuelta tras parón, modo exámenes (E1-E3), la sustitución curl nórdico / femoral y las versiones en casa y en la calle.
   Comprobación rápida con Node (desde la raíz del repo):
 
   ```bash
@@ -85,7 +96,9 @@ No hay días fijos: todo se recalcula a partir de las sesiones guardadas (un dí
     const all = [...P.daysForWeek(w, 5).map((c) => P.buildSession(w, c, o)), P.buildSession(w, 'T', o),
       P.buildShort('A', w, o), P.buildShort('B', w, o), P.buildShort('A', w, o, 1), P.buildShort('B', w, o, 2),
       ...['L', 'X', 'J', 'S', 'V'].map((c) => P.buildReturn(1 + (w % 2), c, o)), ...[1, 2, 3].map((e) => P.buildExam(e, w, o))];
-    for (const s of [...all, ...all.map(P.reengage)]) {
+    const both = [...all, ...all.map(P.reengage)];
+    const away = both.flatMap((s) => (P.isRun(s.code) ? ['street'] : ['db', 'home']).map((pl) => P.adaptPlace(s, pl)));
+    for (const s of [...both, ...away]) {
       s.steps.forEach((st, i) => { if (!st) throw new Error(s.title + ': paso ' + i + ' vacío, semana ' + w); T.techFor(st); }); n++;
     }
   }

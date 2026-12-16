@@ -13,6 +13,8 @@ export function defaults() {
       vibrate: true,
       useFemoral: false,
       increments: {},
+      placeStrength: 'gym', // gym · db (en casa con mancuernas) · home (sin material)
+      placeRun: 'track', // track (pista) · street (calle)
     },
     exam: { active: false, since: null, frozenWeek: null },
     frozenWeeks: 0,

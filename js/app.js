@@ -1,8 +1,8 @@
 // Interfaz de la app: pestañas, entrenamiento en curso, resumen y ajustes.
-import { EX, EQUIP, weekInfo, daysForWeek, isTestWeek, intervalPhases, circuitPhases } from './plan.js';
+import { EX, EQUIP, weekInfo, daysForWeek, isTestWeek, intervalPhases, circuitPhases, PLACES, isRun } from './plan.js';
 import {
   today, parseDate, fmtDate, addDays, niceDate, planWeek, sessionFor, isDone, flow, weekStart, shiftDate, trainingDates,
-  isPlanRec, weekStreak, matchOn, TARGET,
+  isPlanRec, weekStreak, matchOn, TARGET, placeFor,
   setExamMode, incrementFor, suggest, history, flexLevel, FLEX_LEVELS, pullTarget, negativesFor, exerciseStats,
   testResults, dropPct, todayPlan, mondayOf,
 } from './engine.js';
@@ -49,7 +49,7 @@ const P = {
 };
 const ic = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
 
-const KIND = { L: 'piernas', X: 'tren superior', J: 'pista', V: 'pista aeróbica', S: 'cuerpo completo', T: 'tests',
+const KIND = { L: 'piernas', X: 'tren superior', J: 'velocidad y sprints', V: 'carrera aeróbica', S: 'cuerpo completo', T: 'tests',
   A: 'cuerpo completo A', B: 'cuerpo completo B' };
 const SPORT = { futbol: 'Fútbol', padel: 'Pádel' };
 
@@ -80,7 +80,7 @@ function stepDesc(s) {
   switch (s.type) {
     case 'checklist': return `~${s.minutes} min · ${s.items.length} ejercicios`;
     case 'strength': return `${s.sets} × ${s.repMin}-${s.repMax}${ex.side ? ' ' + ex.side : ''}${s.rir !== null ? ' · RIR ' + (s.rirText || s.rir) : ''} · ${s.restText}`;
-    case 'bodyweight': return `${s.sets} × ${s.repMin}-${s.repMax}${s.rir !== null && s.rir !== undefined ? ' · RIR ' + s.rir : ''} · ${s.restText}`;
+    case 'bodyweight': return `${s.sets} × ${s.repMin}-${s.repMax}${ex.side ? ' ' + ex.side : ''}${s.rir !== null && s.rir !== undefined ? ' · RIR ' + (s.rirText || s.rir) : ''} · ${s.restText}`;
     case 'dominadas': return `${s.sets} × ${pullsText(s)} · ${s.restText}`;
     case 'power': return `${s.sets} × ${s.reps}${s.unit ? ' × ' + s.unit : ''}${s.side ? ' por lado' : ''}`;
     case 'hold': return `${s.sets} × ${s.sec} s${s.side ? ' por lado' : ''}`;
@@ -162,6 +162,7 @@ function stepDone(i) {
 
 function startSession(item) {
   if (state.current) { toast('Ya tienes una sesión en curso'); return; }
+  item = { ...item, place: placeFor(state, item) };
   const def = sessionFor(state, item);
   state.current = {
     key: item.key, code: def.code, week: item.week, date: item.date, title: def.title, subtitle: def.subtitle,
@@ -400,7 +401,7 @@ R.sprint = (s, i, lg) => {
     const ts = lg.times.slice(b * s.reps, (b + 1) * s.reps);
     const cells = Array.from({ length: s.reps }, (_, r) => {
       const k = b * s.reps + r, t = lg.times[k];
-      if (t !== undefined) return `<div>${t > 0 ? secf(t) : '—'}</div>`;
+      if (t !== undefined) return `<div>${s.street ? '✓' : t > 0 ? secf(t) : '—'}</div>`;
       return `<div class="${k === idx ? 'cur' : 'pend'}">${k === idx ? '•' : '—'}</div>`;
     }).join('');
     const drop = dropPct(ts);
@@ -415,14 +416,17 @@ R.sprint = (s, i, lg) => {
     body: `${noteCard(s)}
       ${idx < total ? `<div class="card" style="text-align:center;padding:20px 14px">
         <div class="muted">${s.test ? 'Intento' : 'Sprint'} ${(idx % s.reps) + 1} de ${s.reps}${s.series > 1 ? ' · serie ' + (serie + 1) : ''}</div>
+        ${s.street ? `<div class="clock" style="margin:6px 0">${esc(s.distance)}</div><div class="muted">al ${esc(s.intensity)}</div>` : `
         <div class="clock" style="margin:6px 0"><span data-sw>${running ? secf((Date.now() - c.sw.startedAt) / 1000) : '0,00'}</span><span style="font-size:20px;color:var(--muted)"> s</span></div>
-        ${running ? '' : `<button class="link" data-a="swSkip" data-i="${i}">Sin tiempo</button>`}
+        ${running ? '' : `<button class="link" data-a="swSkip" data-i="${i}">Sin tiempo</button>`}`}
         ${s.tip ? `<div class="muted small" style="margin-top:6px">${esc(s.tip)}</div>` : ''}</div>` : ''}
       ${series}
       ${idx && !running ? `<button class="link" data-a="swUndo" data-i="${i}">${ic('undo')} Deshacer último</button>` : ''}
       ${restCard()}
       ${idx >= total ? rpeHtml : ''}`,
-    primary: idx >= total ? null : running
+    primary: idx >= total ? null : s.street
+      ? `<button class="btn" data-a="swSkip" data-i="${i}" style="min-height:64px;font-size:19px">${ic('check')} Hecho</button>`
+      : running
       ? `<button class="btn" data-a="swStop" data-i="${i}" style="min-height:64px;font-size:19px">Parar</button>`
       : `<button class="btn" data-a="swStart" data-i="${i}" style="min-height:64px;font-size:19px">${ic('play')} Salir</button>`,
   };
@@ -579,7 +583,7 @@ function buildRecord() {
     } else if (s.type === 'dominadas' && lg.sets?.length) {
       entries.push({ key: 'dominadas', sets: lg.sets, target: { sets: s.sets, pulls: s.pulls }, deload: !!s.deload });
     } else if (s.type === 'sprint' && lg.times?.length) {
-      entries.push({ type: 'sprint', name: s.name, times: lg.times, rpe: lg.rpe ?? null, test: s.test || null, repeated: !!(s.seriesRest || s.test === 'rsa') });
+      entries.push({ type: 'sprint', name: s.name, times: lg.times, rpe: lg.rpe ?? null, test: s.test || null, repeated: !!(s.seriesRest || s.test === 'rsa'), street: !!s.street });
       if (s.test) {
         tests = tests || {};
         const ts = lg.times.filter((x) => x > 0);
@@ -595,7 +599,8 @@ function buildRecord() {
     }
   });
   return { key: c.key, code: c.code, week: c.week, date: today(), title: c.title, startedAt: c.startedAt, finishedAt: Date.now(),
-    entries, tests, note: c.note || '', exam: !!c.exam, deload: !!c.deload, short: !!c.short, re: !!c.re, rw: c.rw || 0 };
+    entries, tests, note: c.note || '', exam: !!c.exam, deload: !!c.deload, short: !!c.short, re: !!c.re, rw: c.rw || 0,
+    place: c.item?.place || null };
 }
 
 function summaryView() {
@@ -633,7 +638,7 @@ function summaryView() {
       const ts = e.times.filter((x) => x > 0);
       const best = ts.length ? Math.min(...ts) : null;
       const drop = dropPct(e.times);
-      return `<div class="li"><div class="grow"><div>${esc(e.name)}</div><div class="muted small">${ts.length ? 'Mejor ' + secf(best) + ' s' : 'Sin tiempos'}${drop !== null && e.repeated ? ' · caída ' + pct(drop) : ''}</div></div>
+      return `<div class="li"><div class="grow"><div>${esc(e.name)}</div><div class="muted small">${e.street ? `${e.times.length} sprints en la calle` : ts.length ? 'Mejor ' + secf(best) + ' s' : 'Sin tiempos'}${drop !== null && e.repeated ? ' · caída ' + pct(drop) : ''}</div></div>
         ${e.rpe ? `<span class="trend">RPE ${e.rpe}</span>` : ''}</div>`;
     }
     if (e.type === 'intervals') return `<div class="li"><div class="grow">${esc(e.name)}</div>${e.rpe ? `<span class="trend">RPE ${e.rpe}</span>` : ''}</div>`;
@@ -675,12 +680,22 @@ function phaseLine(info, fl) {
   return `${cyc}${info.label} · semana ${info.cw} de 12`;
 }
 
+// Selector de sitio: Gimnasio · Mancuernas · Sin material (fuerza) o Pista · Calle (correr)
+function placeSeg(item) {
+  if (item.place) return '';
+  const k = isRun(item.code) ? 'run' : 'str';
+  const cur0 = placeFor(state, item);
+  return `<div class="seg" style="width:100%;margin-top:12px">${PLACES[k].map(([v, l]) =>
+    `<button style="flex:1;padding:7px 4px" class="${cur0 === v ? 'on' : ''}" data-a="place" data-k="${k}" data-v="${v}">${l}</button>`).join('')}</div>`;
+}
+
 function sessionCard(item, label, def) {
   const steps = def.steps.filter((s) => s.type !== 'checklist').length;
   return `<div class="card pad">
     <div class="tag">${esc(label)}</div>
     <div class="h2" style="margin:6px 0 10px">${esc(def.title)}</div>
     <div class="chips"><span class="chip">${def.minutes} min</span><span class="chip">${steps} ejercicios o bloques</span>${def.deload ? '<span class="chip acc">Descarga</span>' : ''}${def.re ? '<span class="chip acc">Reenganche</span>' : ''}</div>
+    ${placeSeg(item)}
     <div class="btns" style="margin-top:14px">
       <button class="btn" data-a="start" ${itemAttrs(item)}>${ic('play')} Empezar</button>
       <button class="ghost" style="width:auto;padding:0 16px" data-a="preview" ${itemAttrs(item)}>Ver</button>
@@ -792,6 +807,7 @@ function hoyView() {
   if (tp.fl.rw) notes.push(`Vuelves tras un parón largo: 2 semanas con sesiones de la fase de vuelta y pesos más bajos. Después sigues en la semana ${weekInfo(tp.fl.retTarget).cw}.`);
   if (tp.re && tp.status !== 'done') notes.push(`Llevas ${tp.off} días sin entrenar: hoy toca sesión de reenganche, con menos series, más margen y pesos algo más bajos.`);
   if (tp.short && tp.status !== 'complete') notes.push('Semana corta: sesiones de cuerpo completo para no dejar nada sin trabajar.');
+  if (tp.testsWaiting && tp.status !== 'done') notes.push('Tocan los tests, pero solo se pueden hacer en pista: hoy, sesión de pista en la calle. Los tests te esperan para cuando vuelvas a la pista.');
   if (tp.rest) notes.push(tp.rest);
   notes.forEach((n) => parts.push(`<div class="banner" style="cursor:default">${ic('bulb')}<span class="grow">${esc(n)}</span></div>`));
   const nextRow = (label) => `<button class="card row" style="width:100%;text-align:left" data-a="preview" ${itemAttrs(it)}>
@@ -823,7 +839,8 @@ function previewView() {
   return `<div class="screen">
     <div class="top"><button data-a="back" aria-label="Volver">${ic('left')}</button><span>${esc(def.exam ? 'Modo exámenes' : it.rw ? phaseLine(info, { rw: it.rw }) : phaseLine(info))}</span><span style="width:20px"></span></div>
     <div><div class="muted">${esc(def.subtitle || '')}</div><div class="title">${esc(def.title)}</div>
-      <div class="chips" style="margin-top:10px"><span class="chip">${def.minutes} min</span>${def.deload ? '<span class="chip acc">Descarga</span>' : ''}${def.re ? '<span class="chip acc">Reenganche</span>' : ''}</div></div>
+      <div class="chips" style="margin-top:10px"><span class="chip">${def.minutes} min</span>${def.deload ? '<span class="chip acc">Descarga</span>' : ''}${def.re ? '<span class="chip acc">Reenganche</span>' : ''}</div>
+      ${state.current ? '' : placeSeg(it)}</div>
     <div class="list">${steps.map((s) => `<div class="li"><div class="grow">
       <div>${esc(s.type === 'checklist' ? s.title : stepName(s))}</div>
       <div class="muted small">${esc(stepDesc(s))}${s.type === 'strength' && s.sug?.kg ? ' · ' + kgf(s.sug.kg) + ' kg' : ''}</div>
@@ -1158,6 +1175,10 @@ const A = {
   dlgCancel: () => { ui.dialog = null; render(); },
   toastAct: () => { const t = ui.toast; ui.toast = null; t?.onAction?.(); render(); },
 
+  place: (d) => {
+    if (d.k === 'run') state.settings.placeRun = d.v; else state.settings.placeStrength = d.v;
+    commit();
+  },
   pw: (d) => {
     const cur0 = planWeek(state);
     if (cur0 + Number(d.d) < 0) return;
