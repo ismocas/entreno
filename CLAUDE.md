@@ -6,6 +6,9 @@ https://ismocas.github.io/entreno/
 > **Todo lo que hay en este repositorio se publica en la web**, también este archivo.
 > No escribas aquí ni en ningún otro archivo datos personales ni de salud.
 
+**Al empezar cada sesión, añade y lee también el repositorio privado `ismocas/entreno-privado`.**
+Lo personal va allí, nunca aquí.
+
 ## Forma de trabajar con el usuario
 
 - Habla siempre en **español**, de **tú**, claro y sin tecnicismos innecesarios
