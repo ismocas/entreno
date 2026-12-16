@@ -25,7 +25,38 @@ export const EX = {
   zancadaLateral: { name: 'Zancada lateral con mancuernas', equip: 'mancuernas', start: null, side: 'por lado' },
   flexiones: { name: 'Flexiones', bodyweight: true },
   dominadas: { name: 'Dominadas + negativas', bodyweight: true },
+  // ---- En casa con mancuernas y banco (llevan su propio historial de pesos) ----
+  sentadillaDb: { name: 'Sentadilla con mancuernas', equip: 'mancuernas', start: null },
+  rumanoDb: { name: 'Peso muerto rumano con mancuernas', equip: 'mancuernas', start: null },
+  pesoMuertoDb: { name: 'Peso muerto con mancuernas', equip: 'mancuernas', start: null },
+  gemeloDb: { name: 'Gemelo a una pierna con mancuerna', equip: 'mancuernas', start: null, side: 'por pierna' },
+  pulloverDb: { name: 'Pullover con mancuerna en el banco', equip: 'mancuernas', start: null },
+  remoDos: { name: 'Remo inclinado con dos mancuernas', equip: 'mancuernas', start: null },
+  pajaros: { name: 'Pájaros con mancuernas', equip: 'mancuernas', start: null },
+  zancadaAtras: { name: 'Zancada atrás con mancuernas', equip: 'mancuernas', start: null, side: 'por pierna' },
+  puenteIsquio: { name: 'Puente de isquios a una pierna (talón en el banco)', bodyweight: true, side: 'por pierna' },
+  toques: { name: 'Plancha con toques de hombro', bodyweight: true, side: 'en total' },
+  // ---- Sin material (como mucho, una mochila con peso) ----
+  sentadillaMochila: { name: 'Sentadilla con mochila (pausa 2 s abajo)', bodyweight: true },
+  rumanoUna: { name: 'Peso muerto rumano a una pierna con mochila', bodyweight: true, side: 'por pierna' },
+  bulgaraMochila: { name: 'Sentadilla búlgara con mochila', bodyweight: true, side: 'por pierna' },
+  curlToalla: { name: 'Curl de isquios deslizando con toalla', bodyweight: true },
+  gemeloUna: { name: 'Gemelo a una pierna en un escalón', bodyweight: true, side: 'por pierna' },
+  zancadaAtrasMochila: { name: 'Zancada atrás con mochila', bodyweight: true, side: 'por pierna' },
+  zancadaLatMochila: { name: 'Zancada lateral con mochila', bodyweight: true, side: 'por lado' },
+  flexCasa: { name: 'Flexiones (con mochila si te sobran)', bodyweight: true },
+  remoMesa: { name: 'Remo invertido bajo una mesa', bodyweight: true },
+  remoMochila: { name: 'Remo a una mano con mochila', bodyweight: true, side: 'por lado' },
+  pica: { name: 'Flexiones en pica', bodyweight: true },
+  ytw: { name: 'Y-T-W tumbado boca abajo', bodyweight: true, side: 'de cada letra' },
 };
+
+// Sitios donde se puede entrenar: fuerza (gimnasio, en casa con mancuernas, sin material) y carrera (pista, calle)
+export const PLACES = {
+  str: [['gym', 'Gimnasio'], ['db', 'Mancuernas'], ['home', 'Sin material']],
+  run: [['track', 'Pista'], ['street', 'Calle']],
+};
+export const isRun = (code) => ['J', 'T', 'V', 'E3'].includes(code);
 
 export const DAY_NAMES = { L: 'Lunes', X: 'Miércoles', J: 'Jueves', V: 'Viernes', S: 'Sábado' };
 export const DAY_INDEX = { L: 0, X: 2, J: 3, V: 4, S: 5 }; // 0 = lunes
@@ -556,4 +587,157 @@ export function circuitPhases(s) {
     });
   }
   return out;
+}
+
+// ---------- Entrenar fuera del gimnasio o de la pista ----------
+// Cada ejercicio tiene su sustituto con el mismo objetivo; se mantienen series, RIR y descansos de la fase.
+// db = en casa con mancuernas y banco · home = sin material (mochila como mucho) · street = correr en la calle
+const LEGS = [12, 20], UPPER = [10, 15]; // repeticiones sin material
+const SUB = {
+  sentadilla: { db: ['sentadillaDb'], home: ['sentadillaMochila', LEGS] },
+  rumano: { db: ['rumanoDb'], home: ['rumanoUna', LEGS] },
+  bulgara: { db: ['bulgara'], home: ['bulgaraMochila', LEGS] },
+  femoral: { db: ['puenteIsquio', [8, 12]], home: ['curlToalla', UPPER] },
+  nordico: { db: ['puenteIsquio', [8, 12]], home: ['curlToalla', UPPER] },
+  gemelo: { db: ['gemeloDb'], home: ['gemeloUna', LEGS] },
+  trapbar: { db: ['pesoMuertoDb'], home: ['rumanoUna', LEGS] },
+  zancada: { db: ['zancadaAtras'], home: ['zancadaAtrasMochila', LEGS] },
+  zancadaLateral: { db: ['zancadaLateral'], home: ['zancadaLatMochila', LEGS] },
+  press: { db: ['press'], home: ['flexCasa', UPPER] },
+  jalon: { db: ['pulloverDb'], home: ['remoMesa', UPPER] },
+  dominadas: { db: ['remoDos', [8, 10]], home: ['remoMesa', UPPER] },
+  remo: { db: ['remo'], home: ['remoMochila', UPPER] },
+  militar: { db: ['militar'], home: ['pica', UPPER] },
+  facepull: { db: ['pajaros'], home: ['ytw', UPPER] },
+  pallof: { db: ['toques', [10, 16]], home: ['toques', [10, 16]] },
+};
+const SUB_NOTE = {
+  sentadillaDb: 'Mancuernas colgando a los lados. Si te sobra peso, baja en 3 s y haz una pausa abajo',
+  rumanoDb: 'Mancuernas pegadas a los muslos, cadera atrás',
+  pesoMuertoDb: 'Mancuernas a los lados, empuja el suelo y sube recto',
+  gemeloDb: 'Puntera en un escalón y la mancuerna en la mano del mismo lado',
+  pulloverDb: 'Tumbado en el banco: trabaja la espalda, como el jalón',
+  remoDos: 'Inclinado con la espalda recta: lleva los codos hacia la cadera',
+  pajaros: 'Inclinado, brazos casi rectos: abre hasta la altura de los hombros. Peso ligero',
+  zancadaAtras: 'Paso atrás alternando piernas: cabe en poco espacio',
+  sentadillaMochila: 'Mochila a la espalda, bien pegada. Baja en 3 s y aguanta 2 s abajo',
+  rumanoUna: 'Mochila en la mano contraria a la pierna de apoyo. Apóyate en la pared si pierdes el equilibrio',
+  bulgaraMochila: 'Pie de atrás en una silla o el sofá, mochila a la espalda',
+  curlToalla: 'Boca arriba, talones sobre una toalla en suelo liso: sube la cadera y lleva los talones hacia ti',
+  gemeloUna: 'En un escalón o el borde de una puerta. Con la mochila puesta si te sobra',
+  zancadaAtrasMochila: 'Paso atrás alternando piernas, mochila a la espalda',
+  zancadaLatMochila: 'Mochila delante del pecho. Paso lateral amplio',
+  flexCasa: 'Si haces más de 15 fácil, ponte la mochila a la espalda',
+  remoMesa: 'Tumbado bajo una mesa resistente, agarra el borde y sube el pecho hacia ella con el cuerpo recto',
+  remoMochila: 'Apoya una mano y una rodilla en una silla y tira de la mochila hacia la cadera',
+  pica: 'Cadera arriba (forma de V invertida): baja la cabeza entre las manos. Es el sustituto del press militar',
+  ytw: 'Boca abajo, frente en el suelo: sube los brazos en Y, luego en T y luego en W, juntando las escápulas',
+  toques: 'En plancha alta, toca el hombro contrario sin que la cadera se mueva',
+  puenteIsquio: 'Boca arriba, talón de una pierna en el banco: sube la cadera empujando con el talón',
+};
+const POWER_SUB = {
+  'Salto al cajón': { db: ['Salto vertical máximo', 'En el patio. Caída suave con las rodillas flexionadas'],
+    home: ['Sentadilla explosiva hasta puntillas', 'Sube lo más rápido que puedas hasta ponerte de puntillas, sin despegar los pies'] },
+  'Salto horizontal a pies juntos': { db: ['Salto vertical máximo', 'En el patio. Caída suave con las rodillas flexionadas'],
+    home: ['Sentadilla explosiva hasta puntillas', 'Sube lo más rápido que puedas hasta ponerte de puntillas, sin despegar los pies'] },
+  'Saltos laterales a una pierna': { home: ['Zancada lateral explosiva', 'Sin salto: vuelve al centro empujando lo más rápido que puedas'] },
+  'Lanzamiento de balón medicinal de pecho contra la pared': { db: ['Flexiones explosivas', 'Empuja tan fuerte que las manos se despeguen del suelo'],
+    home: ['Flexiones explosivas', 'Empuja tan fuerte que las manos se despeguen del suelo'] },
+  'Lanzamiento rotacional de balón medicinal contra la pared': { db: ['Leñador con mancuerna', 'Gira desde la cadera, rápido arriba y controlado abajo'],
+    home: ['Leñador con mochila', 'Gira desde la cadera, rápido arriba y controlado abajo'] },
+};
+const STATIONS_AWAY = {
+  db: [
+    { name: 'Swing con mancuerna', note: 'Agarra la mancuerna por un extremo. El impulso sale de la cadera' },
+    { name: 'Sentadilla con press', note: 'Mancuernas en los hombros: baja y, al subir, empújalas hacia arriba' },
+    { name: 'Saltos laterales a una pierna (skater)', note: 'Cambio de dirección lateral, como en el pádel' },
+    { name: 'Escaladores', note: 'Cadera baja' },
+    { name: 'Burpees sin salto', note: 'Al subir, ponte de pie sin saltar' },
+  ],
+  home: [
+    { name: 'Sentadilla rápida con mochila', note: 'Rápido pero con buen recorrido' },
+    { name: 'Burpees sin salto', note: 'Al subir, ponte de pie sin saltar' },
+    { name: 'Paso lateral rápido', note: 'Dos pasos a cada lado, bajo y rápido' },
+    { name: 'Escaladores', note: 'Cadera baja' },
+    { name: 'Flexiones', note: 'Con las rodillas apoyadas si hace falta para no parar' },
+  ],
+};
+// Calentamientos y vueltas a la calma: lo que necesita máquina o banda
+const ITEM_SUB = {
+  'Bici estática suave': ['Skipping suave en el sitio', 'Ritmo cómodo'],
+  'Remo ergómetro suave': ['Skipping suave en el sitio', 'Ritmo cómodo'],
+  'Bici muy suave': ['Marcha en el sitio muy suave', ''],
+  'Bici o remo muy suave': ['Marcha en el sitio muy suave', ''],
+  'Pasos laterales con banda elástica': ['Sentadilla lateral lenta', 'Cadera atrás, pecho alto'],
+  'Aperturas con banda elástica': ['Aperturas de brazos sin banda', 'Abre los brazos y junta las escápulas 1 s'],
+  'Rotación externa con banda': ['Rotación externa tumbado de lado', 'Con una botella de agua en la mano'],
+};
+const ITEM_SUB_HOME = {
+  'Saltos de tijera': ['Rodillas al pecho alternas de pie', 'Para subir pulsaciones'],
+  'Series previas del press con mancuernas': ['Flexiones fáciles con las manos en una silla', 'Justo antes de las flexiones'],
+  'Dorsal apoyado en un banco': ['Dorsal apoyado en una silla', ''],
+};
+const STREET_PLACE = 'Un tramo recto, llano y sin tráfico: un parque, un camino de tierra o una calle peatonal';
+const STREET_5105 = 'Marca el centro y un punto a 5 m a cada lado (unos 7 pasos andando): una piedra, una botella o una línea del suelo';
+const STREET_DIST = { '21,5 m': '4 s', '30 m': '5 s', '30 + 17 m': '6 + 3 s' };
+
+function adaptStep(st, place) {
+  const c = { ...st };
+  delete c.swap;
+  if (place === 'street') {
+    if (st.type === 'sprint') {
+      c.street = true; c.rpe = true;
+      if (STREET_DIST[st.distance]) c.distance = STREET_DIST[st.distance];
+      c.place = st.distance === '5-10-5' ? STREET_5105 : STREET_PLACE;
+      c.tip = st.distance === '30 + 17 m' ? 'Acelera poco a poco durante 6 s y da 3 s a tope. Pulsa Hecho al terminar'
+        : st.distance === '5-10-5' ? 'Pulsa Hecho al volver al centro' : 'Sal parado y cuenta los segundos (o mira el móvil). Pulsa Hecho al terminar';
+    } else if (st.type === 'power' && st.unit === '81 m') { c.unit = '15 s'; c.note = 'En un tramo recto, acelerando poco a poco. Vuelta andando'; }
+    else if (st.type === 'checklist') {
+      c.items = st.items.map((it) => {
+        const x = { ...it };
+        if (it.note === 'Apoyado en una valla') x.note = 'Apoyado en una pared o una farola';
+        if (it.qty.includes('21,5 m')) { x.qty = it.qty.replace('21,5 m', '15 m (unos 20 pasos)'); x.note = it.note.replace(/^Salida.*?marca[^.]*\.\s*/, ''); }
+        if (it.qty.includes('55,5 m')) { x.qty = it.qty.replace('55,5 m', '10-12 s'); x.note = it.note.replace(/^Salida.*?marca[^.]*\.\s*/, ''); }
+        return x;
+      });
+    } else if (st.type === 'intervals') c.note = (st.note ? st.note + '. ' : '') + 'En un tramo recto y llano';
+    return c;
+  }
+  const sub = SUB[st.key];
+  if (sub && (st.type === 'strength' || st.type === 'bodyweight' || st.type === 'dominadas')) {
+    const [key, range] = sub[place];
+    const ex = EX[key];
+    const rir = st.rir ?? (st.type === 'dominadas' ? 2 : null);
+    const base = { ...c, key, note: SUB_NOTE[key] || st.note, rir, rirText: st.rirText && st.rir === rir ? st.rirText : undefined };
+    delete base.pulls; delete base.neg; delete base.name;
+    if (ex.bodyweight) {
+      const [a, b] = range || [st.repMin, st.repMax];
+      return { ...base, type: 'bodyweight', repMin: a, repMax: b };
+    }
+    return { ...base, type: 'strength', repMin: range ? range[0] : st.repMin, repMax: range ? range[1] : st.repMax };
+  }
+  if (st.type === 'power' && POWER_SUB[st.name]?.[place]) {
+    const [name, note] = POWER_SUB[st.name][place];
+    return { ...c, name, note, side: name.startsWith('Leñador') || name.startsWith('Zancada') ? true : st.side };
+  }
+  if (st.type === 'hold' && st.name.includes('Copenhague')) c.note = place === 'db' ? 'Rodilla o pie sobre el banco' : 'Rodilla o pie sobre una silla o el sofá';
+  if (st.type === 'intervals' && st.name === 'Intervalos en bici') {
+    c.name = 'Intervalos (skipping y escaladores)';
+    c.note = 'Sin bici: en cada tramo fuerte alterna skipping en el sitio y escaladores; en los suaves, marcha en el sitio. Si puedes salir, hazlos corriendo con los mismos tiempos';
+  }
+  if (st.type === 'circuit') c.stations = STATIONS_AWAY[place];
+  if (st.type === 'checklist') {
+    c.items = st.items.map((it) => {
+      const r = (place === 'home' && ITEM_SUB_HOME[it.name]) || ITEM_SUB[it.name];
+      return r ? { ...it, name: r[0], note: r[1] } : it;
+    });
+  }
+  return c;
+}
+
+export function adaptPlace(session, place) {
+  if (!place || place === 'gym' || place === 'track') return session;
+  const label = { db: 'En casa con mancuernas', home: 'En casa sin material', street: 'En la calle' }[place];
+  const sub = place === 'street' ? session.subtitle.replace(/\bPista\b/, 'Carrera') : session.subtitle.replace(/ y bici\b/, ' e intervalos');
+  return { ...session, place, steps: session.steps.map((st) => adaptStep(st, place)), subtitle: `${label} · ${sub}` };
 }

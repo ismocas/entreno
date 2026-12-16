@@ -1,5 +1,5 @@
 // Calendario, progresión de pesos y estadísticas.
-import { EX, EQUIP, weekInfo, isTestWeek, buildSession, buildExam, buildShort, buildReturn, reengage } from './plan.js';
+import { EX, EQUIP, weekInfo, isTestWeek, buildSession, buildExam, buildShort, buildReturn, reengage, adaptPlace, isRun } from './plan.js';
 
 // ---------- Fechas (siempre en hora local, formato YYYY-MM-DD) ----------
 export const DAY_MS = 86400000;
@@ -49,7 +49,7 @@ function returnTarget(w) { return w <= 12 ? 3 : cycleStart(w); }
 // Si hoy aún no has entrenado, se calcula como si fueras a entrenar hoy.
 export function flow(state, t = today()) {
   const f = state.flow || { since: weekStart(t), week: 0 };
-  let pw = f.week, retLeft = 0, retTarget = 0, tDone = false, weekCount = 0;
+  let pw = f.week, retLeft = 0, retTarget = 0, tDone = false, realT = false, owed = false, weekCount = 0;
   const all = trainingDates(state);
   const perDay = {};
   for (const s of state.sessions) if (isPlanRec(s)) (perDay[s.date] = perDay[s.date] || []).push(s);
@@ -73,31 +73,44 @@ export function flow(state, t = today()) {
     }
     const recs = d <= t ? perDay[d] || [] : [];
     weekCount += recs.length;
-    if (recs.some((r) => r.code === 'T')) tDone = true;
+    if (recs.some((r) => r.code === 'T')) { tDone = true; realT = true; owed = false; }
+    // Pista en la calle en semana de tests: los tests se aplazan hasta volver a la pista, sin frenar el plan
+    if (isTestWeek(pw) && recs.some((r) => r.code === 'J' && r.place === 'street')) tDone = true;
     if (d < t && parseDate(d).getDay() === 0) { // fin de semana real
       if (weekCount >= 2) {
         if (retLeft) { retLeft -= 1; if (!retLeft) { pw = retTarget; tDone = false; } }
-        else if (!(isTestWeek(pw) && !tDone)) { pw += 1; tDone = false; }
+        else if (!(isTestWeek(pw) && !tDone)) { if (isTestWeek(pw) && !realT) owed = true; pw += 1; tDone = false; realT = false; }
       }
       weekCount = 0;
     }
   }
-  return { pw: Math.max(0, pw), rw: retLeft ? 3 - retLeft : 0, retTarget, tDone };
+  return { pw: Math.max(0, pw), rw: retLeft ? 3 - retLeft : 0, retTarget, tDone, owed };
 }
 
 export function planWeek(state, dateStr = today()) { return flow(state, dateStr).pw; }
 
 export function sessionOpts(state) { return { useFemoral: !!state.settings.useFemoral }; }
 
-// item: {key, code, week, date, short, re, rw}
+// Sitio elegido para una sesión: el guardado en la sesión o, si no, el último elegido en la app
+export function placeFor(state, item) {
+  if (item.place) return item.place;
+  return isRun(item.code) ? state.settings.placeRun || 'track' : state.settings.placeStrength || 'gym';
+}
+
+// item: {key, code, week, date, short, re, rw, place}
 export function sessionFor(state, item) {
   const o = sessionOpts(state);
-  if (item.code.startsWith('E')) return buildExam(Number(item.code[1]), item.week, o);
+  const place = placeFor(state, item);
   let s;
-  if (item.code === 'A' || item.code === 'B') s = buildShort(item.code, item.week, o, item.rw || 0);
-  else if (item.rw && item.code !== 'T') s = buildReturn(item.rw, item.code, o);
-  else s = buildSession(item.week, item.code, o);
-  return item.re ? reengage(s) : s;
+  if (item.code.startsWith('E')) s = buildExam(Number(item.code[1]), item.week, o);
+  else {
+    const code = item.code === 'T' && place === 'street' ? 'J' : item.code; // los tests solo en pista
+    if (code === 'A' || code === 'B') s = buildShort(code, item.week, o, item.rw || 0);
+    else if (item.rw && code !== 'T') s = buildReturn(item.rw, code, o);
+    else s = buildSession(item.week, code, o);
+    if (item.re) s = reengage(s);
+  }
+  return adaptPlace(s, place);
 }
 
 export function isDone(state, key) { return state.sessions.some((s) => s.key === key); }
@@ -296,7 +309,9 @@ export function todayPlan(state) {
   } else {
     code = !lastRot || lastRot.short || !NORMAL.includes(asJ(lastRot.code)) ? 'L' : NORMAL[(NORMAL.indexOf(asJ(lastRot.code)) + 1) % 4];
   }
-  if (code === 'J' && isTestWeek(w) && !fl.tDone && !fl.rw && !re) code = 'T';
+  const testsDue = code === 'J' && ((isTestWeek(w) && !fl.tDone) || fl.owed) && !fl.rw && !re;
+  const testsWaiting = testsDue && (state.settings.placeRun || 'track') === 'street';
+  if (testsDue && !testsWaiting) code = 'T';
   const mk = (c, extra = {}) => ({ key: `${t}-${c}`, code: c, week: w, date: t, short: short && c !== 'V', re, rw: fl.rw, ...extra });
   const item = mk(code);
 
@@ -317,5 +332,5 @@ export function todayPlan(state) {
   // 5.ª sesión opcional: pista aeróbica, con las 4 hechas y desde la fase base
   const extraOk = weekCount >= TARGET && !fl.rw && (info.cycle > 1 || info.cw >= 3) && !weekRecs.some((s) => s.code === 'V');
   const extra = extraOk ? mk('V', { short: false, re: false }) : null;
-  return { mode: 'normal', week: w, info, fl, item, status, rest, extra, weekCount, short, re, off, doneToday, target: TARGET };
+  return { mode: 'normal', week: w, info, fl, item, status, rest, extra, weekCount, short, re, off, doneToday, target: TARGET, testsWaiting };
 }

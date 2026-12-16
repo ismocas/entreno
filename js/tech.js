@@ -185,7 +185,7 @@ const T = {
     steps: ['Misma salida que en las aceleraciones', 'A partir de unos 10-15 m, cuerpo erguido y relajado', 'Mantén la técnica aunque llegue el cansancio: el objetivo es no perder velocidad'],
   },
   'Sprint lanzado': {
-    steps: ['Acelera de forma progresiva hasta la 3.ª marca', 'En la zona cronometrada, a tope pero relajado: cara y hombros sueltos',
+    steps: ['Acelera de forma progresiva (en pista, hasta la 3.ª marca; en la calle, durante 6 s)', 'En la zona rápida, a tope pero relajado: cara y hombros sueltos',
       'Pasos rápidos, con los apoyos debajo de la cadera'],
   },
   'Cambios de dirección 5-10-5': {
@@ -193,7 +193,7 @@ const T = {
       'Gira y corre 10 m hacia el otro lado; toca la línea', 'Gira y vuelve al centro (5 m)', 'En cada giro, baja la cadera y frena con la pierna de fuera'],
   },
   'Intermitente 15-15': {
-    steps: ['15 s rápido (un 85-90 %, no al máximo) y 15 s trotando suave', 'Corre por la calle 4: intenta cubrir la misma distancia en cada tramo rápido',
+    steps: ['15 s rápido (un 85-90 %, no al máximo) y 15 s trotando suave', 'En pista, por la calle 4; fuera, en un tramo recto. Intenta cubrir la misma distancia en cada tramo rápido',
       'La app vibra al empezar cada parte'],
   },
   'Intervalos en bici': {
@@ -225,6 +225,107 @@ const T = {
     steps: ['Posición de plancha alta, manos debajo de los hombros', 'Lleva las rodillas al pecho alternando, rápido', 'Cadera baja y estable'],
   },
 };
+
+// ---------- En casa y en la calle ----------
+const STR = (tempo, steps, down, up) => ({ tempo, steps, phases: [['Bajada (excéntrica)', down], ['Subida (concéntrica)', up]] });
+Object.assign(T, {
+  sentadillaDb: STR('Bajada 3 s · Subida explosiva', ['Una mancuerna en cada mano, colgando a los lados', 'Pies a la anchura de los hombros, pecho alto',
+    'Si las mancuernas se te quedan cortas, haz una pausa de 2 s abajo'],
+  '3 s hasta que los muslos queden paralelos al suelo', 'Explosiva, empujando el suelo con todo el pie'),
+  rumanoDb: STR('Bajada 3 s · Subida potente', ['Mancuernas delante de los muslos, rodillas un poco flexionadas y fijas', 'Espalda recta todo el rato',
+    'Las mancuernas bajan pegadas a las piernas'],
+  '3 s llevando la cadera atrás hasta media tibia o hasta donde la espalda siga recta', 'Potente, llevando la cadera adelante hasta quedar recto'),
+  pesoMuertoDb: STR('Subida explosiva · Bajada 2-3 s', ['Mancuernas a los lados de los pies', 'Cadera atrás, rodillas dobladas y pecho alto para agarrarlas',
+    'Espalda neutra; coge aire y aprieta el abdomen antes de subir'],
+  '2-3 s controlada hasta que las mancuernas rocen el suelo', 'Explosiva, empujando el suelo hasta quedar recto'),
+  gemeloDb: { tempo: 'Subida 1 s · pausa · Bajada 2 s · pausa',
+    steps: ['Puntera de un pie en un escalón, talón en el aire', 'Mancuerna en la mano del mismo lado; con la otra te apoyas en la pared', 'Rodilla casi recta'],
+    phases: [['Subida (concéntrica)', '1 s hasta ponerte de puntillas al máximo; aguanta 1 s'], ['Bajada (excéntrica)', '2 s hasta que el talón quede por debajo del escalón']] },
+  pulloverDb: { tempo: 'Bajada 3 s · Subida 2 s',
+    steps: ['Tumbado en el banco, una mancuerna sujeta con las dos manos encima del pecho', 'Codos un poco doblados y fijos', 'Abdomen apretado para no arquear la espalda'],
+    phases: [['Bajada (excéntrica)', '3 s llevando la mancuerna por detrás de la cabeza hasta notar estiramiento en la espalda'],
+      ['Subida (concéntrica)', '2 s volviendo encima del pecho, tirando con la espalda, no con los brazos']] },
+  remoDos: { tempo: 'Tirón explosivo · pausa 1 s · Bajada 2-3 s',
+    steps: ['De pie, inclinado unos 45° con la espalda recta y las rodillas flexionadas', 'Una mancuerna en cada mano, brazos estirados'],
+    phases: [['Tirón (concéntrica)', 'Explosivo, llevando los codos hacia la cadera; aguanta 1 s juntando las escápulas'],
+      ['Bajada (excéntrica)', '2-3 s hasta estirar los brazos']] },
+  pajaros: { tempo: 'Subida 1 s · pausa 1 s · Bajada 2 s',
+    steps: ['Inclinado hacia delante con la espalda recta, o sentado en el banco con el pecho sobre los muslos', 'Brazos casi rectos y peso ligero'],
+    phases: [['Subida', 'Abre los brazos hacia los lados hasta la altura de los hombros, juntando las escápulas; aguanta 1 s'], ['Bajada', '2 s controlando']] },
+  zancadaAtras: STR('Bajada 2 s · Subida explosiva', ['Mancuernas a los lados, tronco recto', 'Da un paso largo hacia atrás alternando piernas',
+    'Rodilla de delante alineada con el pie'],
+  '2 s hasta que la rodilla de atrás casi toque el suelo', 'Explosiva, empujando con la pierna de delante hasta volver a juntar los pies'),
+  puenteIsquio: { tempo: 'Subida 1 s · pausa 1 s · Bajada 3 s',
+    steps: ['Boca arriba, talón de una pierna sobre el banco y la rodilla un poco doblada', 'La otra pierna, estirada hacia el techo', 'Brazos en el suelo para equilibrarte'],
+    phases: [['Subida', 'Empuja con el talón y sube la cadera hasta alinearla con la rodilla y los hombros; aguanta 1 s'], ['Bajada', '3 s hasta casi tocar el suelo']] },
+  toques: { tempo: 'Lento y controlado',
+    steps: ['Plancha alta: manos debajo de los hombros y pies algo separados', 'Toca con una mano el hombro contrario y vuelve; luego la otra',
+      'La cadera no se mueve ni gira: si se mueve, separa más los pies'] },
+  sentadillaMochila: STR('Bajada 3 s · pausa 2 s · Subida explosiva', ['Mochila a la espalda con las dos asas, bien pegada', 'Pies a la anchura de los hombros',
+    'Rodillas en la dirección de las puntas de los pies'],
+  '3 s hasta que los muslos queden paralelos al suelo o algo más; aguanta 2 s abajo', 'Explosiva, empujando el suelo con todo el pie'),
+  rumanoUna: STR('Bajada 3 s · Subida potente', ['De pie sobre una pierna, rodilla un poco flexionada', 'Mochila en la mano contraria a la pierna de apoyo',
+    'La pierna libre se va hacia atrás alineada con el tronco. Apóyate en la pared con un dedo si hace falta'],
+  '3 s inclinando el tronco hasta que quede casi paralelo al suelo, espalda recta', 'Potente, llevando la cadera adelante hasta quedar recto'),
+  bulgaraMochila: STR('Bajada 2-3 s · Subida explosiva', ['Empeine del pie de atrás sobre una silla o el sofá', 'Mochila a la espalda',
+    'Pie de delante a un paso largo; haz todas con una pierna y luego cambia'],
+  '2-3 s bajando recto hasta que la rodilla de atrás casi toque el suelo', 'Explosiva, empujando con el talón del pie de delante'),
+  curlToalla: { tempo: 'Talones hacia ti 1 s · Vuelta 3 s',
+    steps: ['Boca arriba en suelo liso, talones sobre una toalla doblada', 'Sube la cadera y mantenla arriba toda la serie',
+      'Si es muy difícil, hazlo bajando solo (vuelve a la posición doblando sin cadera)'],
+    phases: [['Hacia ti', '1 s arrastrando los talones hacia el glúteo'], ['Vuelta', '3 s estirando las piernas sin dejar caer la cadera']] },
+  gemeloUna: { tempo: 'Subida 1 s · pausa · Bajada 2 s · pausa',
+    steps: ['Puntera de un pie en un escalón, talón en el aire', 'Apóyate en la pared para no perder el equilibrio', 'Con la mochila puesta si te sobra'],
+    phases: [['Subida (concéntrica)', '1 s hasta ponerte de puntillas al máximo; aguanta 1 s'], ['Bajada (excéntrica)', '2 s hasta que el talón quede por debajo del escalón']] },
+  zancadaAtrasMochila: STR('Bajada 2 s · Subida explosiva', ['Mochila a la espalda, tronco recto', 'Paso largo hacia atrás alternando piernas'],
+    '2 s hasta que la rodilla de atrás casi toque el suelo', 'Explosiva, empujando con la pierna de delante'),
+  zancadaLatMochila: STR('Bajada 2 s · Vuelta explosiva', ['Mochila sujeta delante del pecho', 'Paso lateral amplio, puntas al frente',
+    'La pierna que no se dobla queda estirada'],
+  '2 s llevando la cadera atrás sobre la pierna que se dobla', 'Explosiva, empujando hasta volver al centro'),
+  flexCasa: STR('Bajada 2-3 s · Subida explosiva', ['Manos algo más abiertas que los hombros', 'Cuerpo en bloque de cabeza a talones',
+    'Codos a unos 45° del cuerpo', 'Si haces más de 15 con facilidad, ponte la mochila a la espalda'],
+  '2-3 s hasta que el pecho casi toque el suelo', 'Explosiva, hasta estirar los brazos'),
+  remoMesa: { tempo: 'Tirón explosivo · pausa 1 s · Bajada 3 s',
+    steps: ['Comprueba antes que la mesa es firme y no vuelca', 'Tumbado debajo, agarra el borde con las manos a la anchura de los hombros',
+      'Cuerpo recto de talones a cabeza; con las rodillas dobladas es más fácil'],
+    phases: [['Tirón (concéntrica)', 'Sube el pecho hacia la mesa llevando los codos hacia atrás; aguanta 1 s'], ['Bajada (excéntrica)', '3 s hasta estirar los brazos']] },
+  remoMochila: { tempo: 'Tirón explosivo · pausa 1 s · Bajada 2-3 s',
+    steps: ['Mano y rodilla de un lado apoyadas en una silla, espalda plana', 'La mochila cuelga de la otra mano'],
+    phases: [['Tirón (concéntrica)', 'Explosivo, llevando el codo hacia la cadera; aguanta 1 s'], ['Bajada (excéntrica)', '2-3 s hasta estirar el brazo']] },
+  pica: { tempo: 'Bajada 2-3 s · Subida explosiva',
+    steps: ['Manos en el suelo y cadera arriba: el cuerpo forma una V invertida', 'Acerca los pies a las manos para que sea más difícil',
+      'Con los pies sobre una silla es aún más difícil'],
+    phases: [['Bajada (excéntrica)', '2-3 s llevando la cabeza hacia el suelo entre las manos'], ['Subida (concéntrica)', 'Explosiva, empujando hasta estirar los brazos']] },
+  ytw: { tempo: 'Sube 1 s · aguanta 2 s · baja 1 s',
+    steps: ['Boca abajo, frente apoyada en el suelo o en una toalla', 'Y: brazos estirados por delante en diagonal. T: en cruz. W: codos doblados junto al cuerpo',
+      'Sube los brazos del suelo juntando las escápulas; pulgares hacia el techo'] },
+  'Salto vertical máximo': { power: true,
+    steps: ['Pies a la anchura de la cadera', 'Antes de saltar, baja rápido la cadera y lleva los brazos atrás'],
+    phases: [['Impulso', 'Salta lo más alto que puedas, brazos arriba'], ['Caída', 'Aterriza suave con las rodillas flexionadas y aguanta 1 s estable']] },
+  'Sentadilla explosiva hasta puntillas': { power: true,
+    steps: ['Pies a la anchura de los hombros', 'Sin despegar los pies del suelo: no hay riesgo con el techo'],
+    phases: [['Bajada', 'Controlada hasta media sentadilla'], ['Subida', 'Lo más rápido posible hasta ponerte de puntillas, como si fueras a saltar']] },
+  'Zancada lateral explosiva': { power: true,
+    steps: ['Paso lateral amplio, sin salto', 'Cada vuelta al centro cuenta como 1'],
+    phases: [['Bajada', 'Controlada sobre la pierna que se dobla'], ['Vuelta', 'Empuja lo más rápido que puedas hasta volver al centro, como un cambio de dirección']] },
+  'Flexiones explosivas': { power: true,
+    steps: ['Posición de flexión, cuerpo en bloque', 'Con las rodillas apoyadas si aún no te despegas del suelo'],
+    phases: [['Bajada', 'Controlada hasta casi tocar el suelo'], ['Subida', 'Empuja tan fuerte que las manos se despeguen; amortigua al caer']] },
+  'Leñador con mancuerna': { power: true,
+    steps: ['Mancuerna sujeta con las dos manos junto a la cadera de un lado', 'Pies a la anchura de los hombros'],
+    phases: [['Subida', 'Explosiva, en diagonal hasta encima del hombro contrario, girando desde pies y cadera'], ['Bajada', 'Controlada, de vuelta a la cadera']] },
+  'Intervalos (skipping y escaladores)': {
+    steps: ['Tramos fuertes: alterna skipping en el sitio (rodillas altas) y escaladores', 'Tramos suaves: marcha en el sitio sin parar',
+      'La app vibra al empezar cada parte'] },
+  'Swing con mancuerna': { steps: ['Agarra la mancuerna por un extremo con las dos manos', 'Llévala entre las piernas empujando la cadera atrás, espalda recta',
+    'Extiende la cadera de golpe: la mancuerna sube hasta la altura del pecho'] },
+  'Sentadilla con press': { steps: ['Mancuernas a la altura de los hombros', 'Baja a sentadilla', 'Al subir, aprovecha el impulso para empujarlas hacia arriba'] },
+  'Burpees sin salto': { steps: ['Manos al suelo y lleva los pies atrás hasta la plancha', 'Vuelve los pies hacia las manos', 'Ponte de pie sin saltar'] },
+  'Sentadilla rápida con mochila': { steps: ['Mochila a la espalda', 'Sentadillas rápidas pero con buen recorrido'] },
+  'Paso lateral rápido': { steps: ['Medio agachado', 'Dos pasos rápidos hacia un lado y dos hacia el otro, sin cruzar los pies'] },
+});
+T['Leñador con mochila'] = { ...T['Leñador con mancuerna'], steps: ['Mochila sujeta con las dos manos por las asas junto a la cadera de un lado', 'Pies a la anchura de los hombros'] };
+T['Flexiones'] = T.flexiones;
 
 // Alias de nombres que comparten técnica
 T['Plancha Copenhague'] = T['Plancha Copenhague (versión corta)'];
@@ -272,7 +373,18 @@ const HOW = {
   'Postura del niño': 'De rodillas, siéntate sobre los talones y estira los brazos al frente con la frente en el suelo',
 };
 
+Object.assign(HOW, {
+  'Skipping suave en el sitio': 'Trote en el sitio subiendo un poco las rodillas, ritmo cómodo',
+  'Marcha en el sitio': 'Camina en el sitio levantando las rodillas, muy suave',
+  'Sentadilla lateral lenta': 'Pies muy abiertos: baja sobre una pierna llevando la cadera atrás y pasa a la otra sin subir del todo',
+  'Aperturas de brazos sin banda': 'Brazos al frente a la altura del pecho: ábrelos hacia atrás juntando las escápulas y aguanta 1 s',
+  'Rotación externa tumbado de lado': 'Tumbado de lado, codo pegado al costado y doblado a 90°: sube el antebrazo girando el hombro, con una botella en la mano',
+  'Rodillas al pecho alternas de pie': 'De pie, sube una rodilla al pecho y luego la otra, a ritmo vivo',
+  'Flexiones fáciles con las manos en una silla': 'Flexiones con las manos apoyadas en una silla: más fáciles, para calentar',
+  'Dorsal apoyado en una silla': 'De rodillas, codos sobre una silla; deja caer el pecho hacia el suelo',
+});
+
 export function howFor(name) {
-  const key = Object.keys(HOW).find((k) => name.startsWith(k));
+  const key = Object.keys(HOW).filter((k) => name.startsWith(k)).sort((a, b) => b.length - a.length)[0];
   return key ? HOW[key] : '';
 }
