@@ -445,7 +445,7 @@ export const TECH_SALUD = {
       'Vuelve empujando con el talón de la pierna de delante. Alterna las piernas'],
     feel: 'Muslos y glúteos, sobre todo de la pierna de delante',
     care: 'Que la rodilla de delante no se vaya hacia dentro y el tronco quede recto',
-    easier: 'Paso más corto, bajando menos y siempre apoyada',
+    easier: 'Paso más corto, bajando menos y siempre apoyada', video: yt('8xtGoDqX4c8'),
   },
   mPress: {
     steps: ['Tumbada en el banco plano, con los pies firmes en el suelo',
@@ -461,7 +461,7 @@ export const TECH_SALUD = {
       'Tira llevando los codos hacia atrás, pegados al cuerpo, y junta los omóplatos',
       'Baja despacio hasta estirar los brazos'],
     feel: 'Espalda alta, entre los omóplatos', care: 'No despegues el pecho del banco ni encojas los hombros hacia las orejas',
-    easier: 'Menos peso',
+    easier: 'Menos peso', video: yt('NcV8iQthb8s'),
   },
   mBirdDog: {
     steps: ['A cuatro patas: manos debajo de los hombros y rodillas debajo de la cadera',
@@ -476,7 +476,7 @@ export const TECH_SALUD = {
       'Sube un pie entero al escalón', 'Empuja con esa pierna hasta subir del todo',
       'Baja despacio. Haz todas con una pierna y luego cambia'],
     feel: 'Muslo y glúteo de la pierna que sube', care: 'Pisa con el pie entero y que la rodilla no se vaya hacia dentro',
-    easier: 'Un escalón más bajo',
+    easier: 'Un escalón más bajo', video: yt('qifdH0rizKc'),
   },
   mPmUna: {
     steps: ['De pie junto a una pared, con una mano apoyada', 'Pon el peso en una pierna, con la rodilla un poco doblada',
@@ -496,60 +496,60 @@ export const TECH_SALUD = {
     steps: ['Tumbada de lado, apoyada en el antebrazo, con el codo debajo del hombro', 'Rodillas dobladas y apoyadas en el suelo',
       'Sube la cadera hasta que el cuerpo quede recto de la cabeza a las rodillas', 'Aguanta respirando con normalidad y cambia de lado'],
     feel: 'El costado del abdomen', care: 'Que la cadera no se caiga hacia el suelo ni se vaya hacia atrás',
-    easier: 'Menos tiempo, o la otra mano apoyada en el suelo delante de ti',
+    easier: 'Menos tiempo, o la otra mano apoyada en el suelo delante de ti', video: yt('fNsxKTKfMNI'),
   },
   'Equilibrio a una pierna': {
     steps: ['De pie, junto a una pared por si acaso', 'Levanta un pie del suelo, con la rodilla doblada',
       'Mira a un punto fijo delante de ti y aguanta', 'Cambia de pierna'],
     feel: 'Tobillo, pierna y abdomen trabajando para no perder el equilibrio', care: 'Ten siempre la pared a mano',
-    easier: 'Apoya la punta de un dedo en la pared',
+    easier: 'Apoya la punta de un dedo en la pared', video: yt('1uPx_V5BcJk'),
   },
   // ---- Gimnasio ----
   mPrensa: {
     steps: ['Siéntate con la espalda y la cadera bien apoyadas en el respaldo', 'Pies en la plataforma, a la anchura de las caderas',
       'Quita el seguro y baja despacio hasta que las rodillas formen un ángulo recto', 'Empuja hasta casi estirar las piernas, sin bloquear las rodillas'],
-    feel: 'Muslos y glúteos', care: 'Que la cadera no se despegue del asiento al bajar', easier: 'Menos peso y bajar menos',
+    feel: 'Muslos y glúteos', care: 'Que la cadera no se despegue del asiento al bajar', easier: 'Menos peso y bajar menos', video: yt('AlrI7eZXr-w'),
   },
   mRemoPolea: {
     steps: ['Sentada, con los pies apoyados y las rodillas un poco dobladas', 'Coge el agarre con los brazos estirados y la espalda recta',
       'Tira llevando los codos hacia atrás, pegados al cuerpo, y junta los omóplatos', 'Vuelve despacio hasta estirar los brazos'],
-    feel: 'Espalda, entre y por debajo de los omóplatos', care: 'No te eches hacia atrás para tirar del peso', easier: 'Menos peso',
+    feel: 'Espalda, entre y por debajo de los omóplatos', care: 'No te eches hacia atrás para tirar del peso', easier: 'Menos peso', video: yt('BLk-wXo1628'),
   },
   mHombroMaq: {
     steps: ['Ajusta el asiento para que las asas queden a la altura de los hombros', 'Espalda bien apoyada en el respaldo',
       'Empuja hacia arriba hasta casi estirar los brazos', 'Baja despacio'],
-    feel: 'Hombros', care: 'No arquees la espalda ni bloquees los codos de golpe', easier: 'Menos peso',
+    feel: 'Hombros', care: 'No arquees la espalda ni bloquees los codos de golpe', easier: 'Menos peso', video: yt('Gkk-6q7Rq-s'),
   },
   mPechoMaq: {
     steps: ['Ajusta el asiento para que las asas queden a la altura del pecho', 'Espalda apoyada en el respaldo',
       'Empuja al frente hasta casi estirar los brazos', 'Vuelve despacio'],
-    feel: 'Pecho y parte de atrás del brazo', care: 'Los hombros, atrás y abajo, sin encogerlos', easier: 'Menos peso',
+    feel: 'Pecho y parte de atrás del brazo', care: 'Los hombros, atrás y abajo, sin encogerlos', easier: 'Menos peso', video: yt('Qu7-ceCvq7w'),
   },
   mJalon: {
     steps: ['Siéntate con los muslos sujetos bajo el rodillo', 'Coge la barra algo más abierta que los hombros',
       'Tira de la barra hacia la parte alta del pecho, llevando los codos hacia abajo', 'Sube despacio hasta estirar los brazos'],
-    feel: 'Espalda, a los lados', care: 'No te balancees ni lleves la barra por detrás de la cabeza', easier: 'Menos peso',
+    feel: 'Espalda, a los lados', care: 'No te balancees ni lleves la barra por detrás de la cabeza', easier: 'Menos peso', video: yt('ijicIAS-tzg'),
   },
   // ---- Sin material ----
   mSentSilla: {
     steps: ['De pie delante de una silla, con los pies a la anchura de las caderas', 'Baja despacio llevando el culete hacia atrás',
       'Roza la silla sin dejarte caer', 'Sube empujando el suelo con todo el pie'],
-    feel: 'Muslos y glúteos', care: 'Que las rodillas no se vayan hacia dentro', easier: 'Siéntate del todo un momento antes de subir',
+    feel: 'Muslos y glúteos', care: 'Que las rodillas no se vayan hacia dentro', easier: 'Siéntate del todo un momento antes de subir', video: yt('0cR3trxOgAY'),
   },
   mRemoGarrafa: {
     steps: ['Apoya una mano y una rodilla en una silla firme', 'Con la otra mano coge una garrafa de agua o una mochila con peso',
       'Tira llevando el codo hacia la cadera, pegado al cuerpo', 'Baja despacio. Haz todas con un brazo y luego cambia'],
-    feel: 'Espalda y parte de atrás del brazo', care: 'No gires el tronco para subir el peso', easier: 'Una garrafa más pequeña',
+    feel: 'Espalda y parte de atrás del brazo', care: 'No gires el tronco para subir el peso', easier: 'Una garrafa más pequeña', video: yt('T7F4JV8zyTY'),
   },
   mPressBotellas: {
     steps: ['Sentada en una silla, con la espalda recta', 'Una botella de agua llena en cada mano, a la altura de los hombros',
       'Empuja hacia arriba hasta casi estirar los brazos', 'Baja despacio'],
-    feel: 'Hombros', care: 'No arquees la espalda', easier: 'Botellas más pequeñas',
+    feel: 'Hombros', care: 'No arquees la espalda', easier: 'Botellas más pequeñas', video: yt('wr8FyeFarec'),
   },
   mBisagra: {
     steps: ['De pie, con una mochila con algo de peso pegada al pecho', 'Rodillas un poco dobladas',
       'Lleva el culete hacia atrás bajando el tronco con la espalda recta', 'Vuelve arriba apretando los glúteos'],
-    feel: 'Parte de atrás de los muslos y glúteos', care: 'Espalda siempre recta; si notas la zona lumbar, baja menos', easier: 'Sin mochila',
+    feel: 'Parte de atrás de los muslos y glúteos', care: 'Espalda siempre recta; si notas la zona lumbar, baja menos', easier: 'Sin mochila', video: yt('dkonQRQedJg'),
   },
   mPuenteSuelo: {
     steps: ['Tumbada boca arriba, rodillas dobladas y pies apoyados', 'Sube la cadera apretando los glúteos',
@@ -559,12 +559,12 @@ export const TECH_SALUD = {
   mFlexInclinada: {
     steps: ['Manos en el borde de la encimera o una mesa firme, algo más abiertas que los hombros', 'Da unos pasos atrás hasta que el cuerpo quede recto e inclinado',
       'Baja el pecho hacia la encimera doblando los codos', 'Empuja hasta estirar los brazos'],
-    feel: 'Pecho y parte de atrás del brazo', care: 'El cuerpo recto, sin hundir la cadera', easier: 'Más cerca de la encimera, o con las manos en la pared',
+    feel: 'Pecho y parte de atrás del brazo', care: 'El cuerpo recto, sin hundir la cadera', easier: 'Más cerca de la encimera, o con las manos en la pared', video: yt('zJVreh4P-K0'),
   },
   mYT: {
     steps: ['Tumbada boca abajo, con la frente apoyada en una toalla doblada', 'Sube los brazos estirados formando una Y y bájalos',
       'Después ábrelos en cruz formando una T y bájalos', 'Junta los omóplatos en cada subida'],
-    feel: 'Espalda alta y parte de atrás de los hombros', care: 'No levantes la cabeza ni arquees la zona lumbar', easier: 'Recorrido más pequeño',
+    feel: 'Espalda alta y parte de atrás de los hombros', care: 'No levantes la cabeza ni arquees la zona lumbar', easier: 'Recorrido más pequeño', video: yt('HvdLRWBprws'),
   },
 };
 TECH_SALUD.mZancadaSin = TECH_SALUD.mZancada;
@@ -580,6 +580,7 @@ Object.assign(HOW, {
 const VIDEO_HOW = {
   'Gato-vaca': yt('BWxZLqWKtGE'), 'Puente de glúteo sin peso': yt('Re9RqrxGKvk'), 'Sentadilla al aire': yt('aT-f3mksVQg'),
   'Pectoral sujetándote a algo': yt('XQTovECG4_c'), 'Isquiotibiales': yt('K0WNeH9ivkw'), 'Piriforme': yt('epLPmRTfPo8'), 'Cuádriceps': yt('WVcBIydHReY'),
+  'Flexor de cadera': yt('Sx3tO9yH2yY'), 'Postura del niño': yt('DsuwbRpqOuE'),
 };
 export function techSalud(step) { return (step.key && TECH_SALUD[step.key]) || TECH_SALUD[step.name] || null; }
 export function videoHow(name) { return VIDEO_HOW[name] || null; }
