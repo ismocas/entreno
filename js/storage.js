@@ -1,7 +1,10 @@
 // Guardado local en el móvil (localStorage) y copias de seguridad.
+// Cada perfil guarda sus datos en su propia clave; la lista de perfiles va aparte.
 import { today, parseDate, weeksBetween, weekStart } from './engine.js';
 
-const KEY = 'entreno.v1';
+const LEGACY = 'entreno.v1'; // datos de antes de los perfiles: pasan a ser el primer perfil, sin moverlos
+const INDEX = 'entreno.perfiles';
+let KEY = null; // clave del perfil activo (sin perfil elegido no se guarda nada)
 
 export function defaults() {
   return {
@@ -45,7 +48,58 @@ function migrate(st) {
   return st;
 }
 
+// ---------- Perfiles ----------
+// Lista: {active: id del último perfil usado, list: [{id, key, name, plan}]}
+export function loadProfiles() {
+  let idx = null;
+  try { idx = JSON.parse(localStorage.getItem(INDEX)); } catch (e) { idx = null; }
+  if (!idx || !Array.isArray(idx.list)) {
+    idx = { active: null, list: [] };
+    // Si ya había datos de antes, se convierten en el primer perfil (sin nombre: la app lo pide)
+    if (localStorage.getItem(LEGACY)) { idx.list.push({ id: 'p1', key: LEGACY, name: '', plan: 'kleos' }); idx.active = 'p1'; }
+    saveProfiles(idx);
+  }
+  return idx;
+}
+
+export function saveProfiles(idx) {
+  try { localStorage.setItem(INDEX, JSON.stringify(idx)); } catch (e) { console.error('No se pudo guardar la lista de perfiles', e); }
+}
+
+export function addProfile(idx, name, plan = 'kleos') {
+  const id = 'p' + Date.now().toString(36);
+  const p = { id, key: `entreno.p.${id}`, name, plan };
+  // Un perfil nuevo empieza hoy desde la semana 0 del plan
+  const st = defaults();
+  st.settings.startDate = today();
+  try { localStorage.setItem(p.key, JSON.stringify(migrate(st))); } catch (e) { console.error('No se pudo crear el perfil', e); }
+  idx.list.push(p);
+  saveProfiles(idx);
+  return p;
+}
+
+export function removeProfile(idx, id) {
+  const p = idx.list.find((x) => x.id === id);
+  if (!p) return;
+  try { localStorage.removeItem(p.key); } catch (e) { /* nada */ }
+  idx.list = idx.list.filter((x) => x.id !== id);
+  if (idx.active === id) idx.active = null;
+  saveProfiles(idx);
+}
+
+// Cambia al perfil indicado y devuelve sus datos
+export function useProfile(p) { KEY = p.key; return load(); }
+
+// Deja la app sin perfil activo (por ejemplo, tras borrar uno): no se guarda nada hasta elegir otro
+export function closeProfile() { KEY = null; }
+
+// Datos de un perfil sin activarlo (para la pantalla de perfiles)
+export function peekProfile(p) {
+  try { const raw = localStorage.getItem(p.key); return raw ? merge(defaults(), JSON.parse(raw)) : null; } catch (e) { return null; }
+}
+
 export function load() {
+  if (!KEY) return merge(defaults(), {});
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return merge(defaults(), {});
@@ -57,6 +111,7 @@ export function load() {
 }
 
 export function save(state) {
+  if (!KEY) return;
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { console.error('No se pudo guardar', e); }
 }
 
@@ -64,9 +119,10 @@ export async function askPersist() {
   try { if (navigator.storage?.persist) await navigator.storage.persist(); } catch (e) { /* sin soporte */ }
 }
 
-export function exportFile(state) {
-  const data = JSON.stringify({ app: 'entreno', exportedAt: new Date().toISOString(), state }, null, 1);
-  const name = `entreno-copia-${new Date().toISOString().slice(0, 10)}.json`;
+export function exportFile(state, profileName = '') {
+  const data = JSON.stringify({ app: 'entreno', exportedAt: new Date().toISOString(), profile: profileName, state }, null, 1);
+  const slug = profileName.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const name = `entreno-copia-${slug ? slug + '-' : ''}${new Date().toISOString().slice(0, 10)}.json`;
   return new File([data], name, { type: 'application/json' });
 }
 

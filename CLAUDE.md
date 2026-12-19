@@ -43,7 +43,7 @@ JavaScript puro con módulos ES, **sin herramientas de compilación** (no hay np
 | `js/app.js` | Interfaz (pantallas, cronómetros, registro de series) |
 | `js/plan.js` | Plan: ejercicios, sesiones por fase y semana, descargas, tests, semanas cortas (A/B), reenganche, vuelta tras parón, modo exámenes |
 | `js/engine.js` | Qué toca hoy según lo entrenado, avance del plan y progresión de pesos (doble progresión con RIR) |
-| `js/storage.js` | Guardado en `localStorage` y copias de seguridad JSON |
+| `js/storage.js` | Perfiles, guardado en `localStorage` y copias de seguridad JSON |
 | `js/tech.js` | Técnica de cada ejercicio |
 | `sw.js` | *Service worker* (funcionamiento sin conexión y actualizaciones) |
 | `manifest.webmanifest` | Datos de la app instalable |
@@ -76,12 +76,22 @@ No hay días fijos: todo se recalcula a partir de las sesiones guardadas (un dí
   si tocan estando en la calle se aplazan (`owed`) sin frenar el plan.
 - Nunca pongas en este repositorio nombres de sitios o casas del usuario: usa nombres genéricos.
 
+## Perfiles (desde `entreno-v10`)
+
+- Al abrir, la app entra en el **último perfil usado**; se cambia con la inicial de arriba en Hoy o en Ajustes → Perfil.
+  Cada perfil tiene su plan y sus datos. Los nombres los escribe el usuario en el móvil: **nunca los pongas en el repositorio**.
+- Lista de perfiles en `localStorage` → `entreno.perfiles` = `{active, list: [{id, key, name, plan}]}`.
+  Los datos de cada perfil van en su clave: el primero (los datos de antes de los perfiles) sigue en `entreno.v1`;
+  los nuevos, en `entreno.p.<id>`. Un perfil nuevo empieza hoy en la semana 0.
+- `plan` indica qué plan sigue el perfil (de momento solo `kleos`, el plan de rendimiento).
+- Las copias de seguridad son del perfil activo e importar sustituye solo los datos de ese perfil.
+
 ## Reglas para no romper nada
 
 - **Cada vez que cambies cualquier archivo de la app, sube `VERSION` en `sw.js`**
   (`entreno-v5` → `entreno-v6`…). Si no, el móvil no recibe la actualización.
 - Si añades un archivo nuevo a la app, añádelo también a `FILES` en `sw.js`.
-- Los datos del usuario viven **solo en su móvil** (`localStorage`, clave `entreno.v1`).
+- Los datos del usuario viven **solo en su móvil** (`localStorage`: `entreno.perfiles` y una clave por perfil).
   No cambies la estructura guardada sin una migración y sin avisarle antes.
 - Si tocas el plan o la técnica, comprueba que todas las sesiones siguen construyéndose sin errores:
   semanas 0-12 y siguientes ciclos, las 5 sesiones, descargas, tests, semanas cortas (A/B), reenganche,
