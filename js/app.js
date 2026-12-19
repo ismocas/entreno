@@ -199,7 +199,7 @@ function goStep(i) {
   if (i < 0 || i >= c.steps.length) return;
   const prev = c.steps[c.step];
   if (prev?.type === 'checklist') logOf(c.step).visited = true;
-  c.step = i; c.sw = null; c.hold = null; ui.editSet = null; ui.showList = false;
+  c.step = i; c.sw = null; c.hold = null; c.ct = null; ui.editSet = null; ui.showList = false;
   commit(); window.scrollTo(0, 0);
 }
 
@@ -255,15 +255,29 @@ function trendChip(sug) {
 // Cada tipo de paso devuelve { head, body, primary }
 const R = {};
 
+// Duración de un elemento del calentamiento o de los estiramientos ("30 s", "30 s por lado", "5 min")
+function itemTime(it) {
+  const m = /^(\d+)\s*(s|min)(\s+por lado)?$/.exec((it.qty || '').trim());
+  return m ? { sec: Number(m[1]) * (m[2] === 'min' ? 60 : 1), sides: m[3] ? 2 : 1 } : null;
+}
+
 R.checklist = (s, i, lg) => ({
   body: `<div class="list">${s.items.map((it, k) => {
     const on = lg.checked.includes(k);
     const how = howFor(it.name);
     const hk = `${i}-${k}`, open = ui.how[hk];
+    const t = itemTime(it), ct = cur().ct, run = ct && ct.i === i && ct.k === k;
+    const side = t?.sides === 2 && !on ? lg.sides?.[k] || 0 : 0;
+    const left = run ? Math.max(0, (ct.endsAt - Date.now()) / 1000) : 0;
     return `<div class="li">
       <button class="grow" style="text-align:left" data-a="ck" data-i="${i}" data-k="${k}"><div style="${on ? 'color:var(--muted)' : ''}">${esc(it.name)}</div>
       <div class="muted small">${esc(it.qty)}${it.note ? ' · ' + esc(it.note) : ''}</div>
+      ${side === 1 && !run ? '<div class="acc small" style="margin-top:4px">Un lado hecho · pulsa ▷ de nuevo para el otro</div>' : ''}
+      ${run ? `<div class="ctbar"><i data-ctbar style="width:${(100 * (1 - left / ct.sec)).toFixed(1)}%"></i></div>` : ''}
       ${open ? `<div class="small" style="color:var(--text2);margin-top:6px">${esc(how)}</div>` : ''}</button>
+      ${t ? (run ? `<span class="acc tabnum" data-ct style="font-weight:600">${clock(left)}</span>
+        <button class="info on" data-a="ctStop" aria-label="Parar el cronómetro">${ic('x')}</button>`
+        : `<button class="info" data-a="ctStart" data-i="${i}" data-k="${k}" aria-label="Empezar ${t.sec} segundos">${ic('play')}</button>`) : ''}
       ${open && sal() && videoHow(it.name) ? `<a class="link" href="${videoHow(it.name)}" target="_blank" rel="noopener" style="flex:none">${ic('play')} Vídeo</a>` : ''}
       ${how ? `<button class="info ${open ? 'on' : ''}" data-a="how" data-k="${hk}" aria-label="Cómo se hace">?</button>` : ''}
       <button data-a="ck" data-i="${i}" data-k="${k}" aria-label="Marcar"><span class="check ${on ? 'on' : ''}">${on ? ic('check') : ''}</span></button></div>`;
@@ -1396,7 +1410,19 @@ const A = {
 
   how: (d) => { ui.how[d.k] = !ui.how[d.k]; render(); },
   techToggle: () => { state.settings.techOpen = state.settings.techOpen === false; commit(); },
-  ck: (d) => { const lg = logOf(Number(d.i)); const k = Number(d.k); lg.checked = lg.checked.includes(k) ? lg.checked.filter((x) => x !== k) : [...lg.checked, k]; commit(); },
+  ck: (d) => {
+    const lg = logOf(Number(d.i)); const k = Number(d.k);
+    if (lg.checked.includes(k)) { lg.checked = lg.checked.filter((x) => x !== k); if (lg.sides) delete lg.sides[k]; } else lg.checked = [...lg.checked, k];
+    commit();
+  },
+  ctStart: (d) => {
+    const c = cur(), i = Number(d.i), k = Number(d.k), t = itemTime(c.steps[i].items[k]), lg = logOf(i);
+    if (!t) return;
+    if (lg.checked.includes(k) || (lg.sides?.[k] || 0) >= t.sides) { lg.checked = lg.checked.filter((x) => x !== k); lg.sides = { ...lg.sides, [k]: 0 }; }
+    c.ct = { i, k, sec: t.sec, endsAt: Date.now() + t.sec * 1000 };
+    buzz(60); commit();
+  },
+  ctStop: () => { cur().ct = null; commit(); },
 
   stp: (d) => {
     const i = Number(d.i), lg = logOf(i), s = cur().steps[i];
@@ -1560,6 +1586,17 @@ function recordSprint(i, t) {
   commit();
 }
 
+// Termina el cronómetro de un estiramiento o del calentamiento
+function finishItemTimer(live) {
+  const c = cur(), { i, k } = c.ct, lg = logOf(i), t = itemTime(c.steps[i].items[k]);
+  c.ct = null;
+  const done = (lg.sides?.[k] || 0) + 1;
+  lg.sides = { ...lg.sides, [k]: done };
+  if (done >= (t?.sides || 1) && !lg.checked.includes(k)) lg.checked = [...lg.checked, k];
+  if (live) { buzz([400, 150, 400]); toast(done < (t?.sides || 1) ? 'Ahora, el otro lado: cambia y pulsa ▷' : '¡Hecho!'); }
+  commit();
+}
+
 function finishHold(i) {
   const c = cur();
   const idx = i ?? c.hold?.step;
@@ -1682,6 +1719,12 @@ function tick() {
       if (rem > -3) buzz([400, 150, 400]);
       const l = $('[data-rest-label]'); if (l) l.textContent = 'Descanso terminado';
     }
+  }
+  if (c.ct) {
+    const rem = (c.ct.endsAt - now) / 1000;
+    const el = $('[data-ct]'); if (el) el.textContent = clock(Math.max(0, rem));
+    const bar = $('[data-ctbar]'); if (bar) bar.style.width = (100 * Math.min(1, 1 - rem / c.ct.sec)).toFixed(1) + '%';
+    if (rem <= 0) finishItemTimer(rem > -3);
   }
   if (c.sw) { document.querySelectorAll('[data-sw]').forEach((el) => { el.textContent = secf((now - c.sw.startedAt) / 1000); }); }
   if (c.hold) {
