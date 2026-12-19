@@ -100,6 +100,10 @@ Las sesiones tienen código `MA` / `MB` (`isSaludCode`) y `sessionFor()` las con
 - Pruebas (silla 30 s, plancha, equilibrio a una pierna) en la semana 1 y la 12, dentro de la primera sesión de esa semana.
 - Mismas reglas de parones que el plan de rendimiento; tras 28 días o más, 2 semanas de vuelta y luego a la semana 3 del ciclo.
 - Sitios: Mancuernas (en casa con banco inclinable; por defecto) · Gimnasio · Sin material.
+- Explicaciones (desde `entreno-v12`): en vez de RIR, la pregunta "¿Cuántas más podrías haber hecho?" (`MARGIN`, guarda el mismo
+  número que el RIR); técnica paso a paso con "Dónde lo notas", "Cuidado con", "Más fácil" y vídeo (`TECH_SALUD` en `js/tech.js`;
+  sin vídeo propio, botón de búsqueda en YouTube); explicación la primera vez (`INTRO`, `settings.introSeen`), diccionario (`GLOSARIO`)
+  y consejos (`PAUTAS`) en Ajustes → Ayuda; avisos de agua y respiración en los descansos y botón "Me molesta" (salta el ejercicio y lo apunta en las notas).
 - Todos los textos de su perfil, claros y sin tecnicismos. Lo personal y de salud de Mari está en el repositorio privado (`madre.md`).
 
 ## Reglas para no romper nada

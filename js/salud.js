@@ -297,3 +297,39 @@ export function todayPlan(state) {
   const walkedToday = (state.walks || []).some((x) => x.date === t);
   return { week: w, info, fl, item, status, rest, weekCount, re, off, doneToday, target: TARGET_SALUD, steps: stepsGoal(w), walkedToday };
 }
+
+// ---------- Ayuda: explicación de la primera vez, diccionario y pautas ----------
+export const INTRO = [
+  ['Cada día te dice qué toca', 'Una sesión de fuerza (la A o la B) o salir a caminar. No hay días fijos: entrenas cuando puedas.'],
+  ['3 sesiones de fuerza por semana', 'Nunca dos días seguidos: el día después toca caminar para que el cuerpo se recupere.'],
+  ['Te guía paso a paso', 'En cada ejercicio verás cómo se hace, un vídeo, qué peso usar y cuánto descansar. El descanso lo cuenta la app y vibra al acabar.'],
+  ['Apunta cada serie', 'Las repeticiones, el peso y cuántas más podrías haber hecho. Con eso, la app sabe cuándo subirte el peso.'],
+  ['Si algo no se entiende', 'En Ajustes tienes un diccionario con las palabras del entrenamiento, explicadas con sencillez.'],
+];
+
+export const GLOSARIO = [
+  ['Serie', 'Un grupo de repeticiones seguidas, sin parar. "2 series de 12-15" quiere decir: haces entre 12 y 15 repeticiones, descansas y lo repites otra vez.'],
+  ['Repetición', 'Hacer el movimiento una vez completo: por ejemplo, bajar y subir en la sentadilla.'],
+  ['Descanso', 'La pausa entre series. La app lo cuenta por ti y vibra al acabar. Aprovecha para beber agua.'],
+  ['Margen', 'Cuántas repeticiones más podrías haber hecho al terminar la serie, sin perder la buena postura. "Margen 3-4" quiere decir: para cuando creas que aún podrías hacer 3 o 4 más. No hay que llegar al límite.'],
+  ['Peso por mano', 'El peso de cada mancuerna. "4 kg por mano" quiere decir que cada mancuerna pesa 4 kg.'],
+  ['Cómo sube el peso', 'El objetivo es llegar a 15 repeticiones en todas las series. Cuando lo consigas, la app te subirá un poco el peso y volverás a hacer 12. Y así, poco a poco.'],
+  ['Semana suave', 'Cada pocas semanas toca una semana más tranquila (menos series y el mismo peso) para que el cuerpo se recupere y luego rinda más.'],
+  ['Calentamiento', 'Movimientos suaves al empezar, para preparar las articulaciones y los músculos antes de hacer fuerza.'],
+  ['Estiramientos', 'Al terminar, para relajar los músculos. Mantén cada uno 30 segundos, sin rebotes y respirando hondo.'],
+  ['Pruebas', 'Unas mediciones sencillas al principio y al final del plan para ver cuánto has mejorado.'],
+  ['Sesión de reenganche', 'Si pasas una semana o más sin entrenar, la app te pone una sesión más suave para volver sin pasarte.'],
+  ['Equilibrio y agilidad', 'Ejercicios cortos que ayudan a moverte con más seguridad en el día a día y a no perder estabilidad.'],
+];
+
+export const PAUTAS = [
+  'Descansa entre 60 y 90 segundos entre series: la app lo cuenta por ti.',
+  'Suelta el aire al hacer la fuerza y cógelo al volver. Nunca aguantes la respiración durante la serie.',
+  'Si notas un dolor raro, que no es el cansancio normal del músculo, para ese ejercicio y pasa al siguiente: para eso está el botón "Me molesta".',
+  'Bebe agua durante el entrenamiento: no más de 2 o 3 series sin beber.',
+  'Para perder peso, además de entrenar, hace falta cuidar la alimentación: comer algo menos de lo que gastas.',
+];
+
+// Respuestas a "¿cuántas más podrías haber hecho?" y el valor que usa la app para decidir el peso
+export const MARGIN = [[0, 'Ninguna'], [2, '1-2'], [4, '3-4'], [6, '5 o más']];
+export const marginLabel = (v) => (MARGIN.find(([x]) => x === v) || MARGIN.reduce((a, b) => (Math.abs(b[0] - v) < Math.abs(a[0] - v) ? b : a)))[1];

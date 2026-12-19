@@ -7,8 +7,8 @@ import {
   testResults, dropPct, todayPlan, mondayOf,
 } from './engine.js';
 import { load, save, askPersist, exportFile, parseImport, PROFILES, lastProfile, setLastProfile, useProfile, peekProfile } from './storage.js';
-import { techFor, howFor, NOTE_STRENGTH, NOTE_POWER } from './tech.js';
-import { PLACES_SALUD, TARGET_SALUD, weekInfo as sWeekInfo, flow as sFlow, todayPlan as sTodayPlan, stepsGoal, isTestWeek as sIsTestWeek } from './salud.js';
+import { techFor, howFor, NOTE_STRENGTH, NOTE_POWER, techSalud, videoHow, searchVideo } from './tech.js';
+import { PLACES_SALUD, TARGET_SALUD, weekInfo as sWeekInfo, flow as sFlow, todayPlan as sTodayPlan, stepsGoal, isTestWeek as sIsTestWeek, INTRO, GLOSARIO, PAUTAS, MARGIN, marginLabel } from './salud.js';
 
 // Perfiles: cada uno con su plan y sus datos. La app abre el último perfil usado.
 let activeId = lastProfile();
@@ -21,7 +21,7 @@ const wInfo = (w) => (sal() ? sWeekInfo(w) : weekInfo(w));
 const target = () => (sal() ? TARGET_SALUD : TARGET);
 const ofPlan = (k) => (EX[k]?.plan === 'salud') === sal();
 const ui = { how: {}, tab: 'hoy', view: null, sub: null, preview: null, showList: false, editSet: null, openWeek: null,
-  progressKey: null, dialog: null, toast: null, match: null, calMonth: 0, profiles: !activeProfile() };
+  progressKey: null, dialog: null, toast: null, match: null, calMonth: 0, profiles: !activeProfile(), dic: false, intro: false };
 const mem = { restBuzzed: {}, gtIdx: null, gtBeep: {} };
 
 // ---------- Utilidades ----------
@@ -89,8 +89,11 @@ function stepDesc(s) {
   const ex = EX[s.key] || {};
   switch (s.type) {
     case 'checklist': return `~${s.minutes} min · ${s.items.length} ejercicios`;
-    case 'strength': return `${s.sets} × ${s.repMin}-${s.repMax}${ex.side ? ' ' + ex.side : ''}${s.rir !== null ? ' · RIR ' + (s.rirText || s.rir) : ''} · ${s.restText}`;
-    case 'bodyweight': return `${s.sets} × ${s.repMin}-${s.repMax}${ex.side ? ' ' + ex.side : ''}${s.rir !== null && s.rir !== undefined ? ' · RIR ' + (s.rirText || s.rir) : ''} · ${s.restText}`;
+    case 'strength': case 'bodyweight': {
+      const r = s.rir !== null && s.rir !== undefined ? (sal() ? ' · margen ' : ' · RIR ') + (s.rirText || s.rir) : '';
+      return sal() ? `${s.sets} series de ${s.repMin}-${s.repMax}${ex.side ? ' ' + ex.side : ''}${r} · descanso ${s.restText}`
+        : `${s.sets} × ${s.repMin}-${s.repMax}${ex.side ? ' ' + ex.side : ''}${r} · ${s.restText}`;
+    }
     case 'dominadas': return `${s.sets} × ${pullsText(s)} · ${s.restText}`;
     case 'power': return `${s.sets} × ${s.reps}${s.unit ? ' × ' + s.unit : ''}${s.side ? ' por lado' : ''}`;
     case 'hold': return `${s.sets} × ${s.sec} s${s.side ? ' por lado' : ''}`;
@@ -204,7 +207,7 @@ function draftFor(i) {
   const c = cur(), s = c.steps[i], lg = logOf(i);
   if (lg.draft) return lg.draft;
   const prev = lg.sets[lg.sets.length - 1];
-  if (s.type === 'strength') return { reps: prev?.reps ?? s.repMin, kg: prev?.kg ?? (s.sug?.kg ?? 0), rir: prev?.rir ?? (s.rir ?? null) };
+  if (s.type === 'strength') return { reps: prev?.reps ?? s.repMin, kg: prev?.kg ?? (s.sug?.kg ?? 0), rir: sal() ? null : prev?.rir ?? (s.rir ?? null) };
   if (s.type === 'bodyweight') return { reps: prev?.reps ?? s.repMin, rir: prev?.rir ?? (s.rir ?? null) };
   return { reps: prev?.reps ?? s.pulls, neg: prev?.neg ?? s.neg };
 }
@@ -220,14 +223,19 @@ function restCard() {
   const r = cur().rest;
   if (!r) return '';
   const rem = (r.endsAt - Date.now()) / 1000;
-  return `<div class="card row" style="padding:12px 14px">
+  let tip = '';
+  if (sal()) {
+    const n = Object.values(cur().logs).reduce((a, lg) => a + (lg.sets?.length || 0) + (lg.done && typeof lg.done === 'number' ? lg.done : 0), 0);
+    tip = `<div class="muted small" style="padding:0 2px">${n % 2 === 0 ? 'Bebe un trago de agua.' : 'En la próxima serie: suelta el aire al hacer fuerza y cógelo al volver. Nunca lo aguantes.'}</div>`;
+  }
+  return `${tip ? '<div style="display:flex;flex-direction:column;gap:6px">' : ''}<div class="card row" style="padding:12px 14px">
     <div><div class="muted" data-rest-label>${rem > 0 ? esc(r.label) : 'Descanso terminado'}</div>
     <div class="h2 tabnum" style="font-size:24px" data-rest>${clock(rem)}</div></div>
     <div class="btns" style="width:auto">
       <button class="chip" data-a="restAdd" data-d="-15">−15 s</button>
       <button class="chip" data-a="restAdd" data-d="15">+15 s</button>
       <button class="chip" data-a="restSkip" aria-label="Quitar descanso">${ic('x')}</button>
-    </div></div>`;
+    </div></div>${tip ? tip + '</div>' : ''}`;
 }
 
 function noteCard(s) {
@@ -256,13 +264,30 @@ R.checklist = (s, i, lg) => ({
       <button class="grow" style="text-align:left" data-a="ck" data-i="${i}" data-k="${k}"><div style="${on ? 'color:var(--muted)' : ''}">${esc(it.name)}</div>
       <div class="muted small">${esc(it.qty)}${it.note ? ' · ' + esc(it.note) : ''}</div>
       ${open ? `<div class="small" style="color:var(--text2);margin-top:6px">${esc(how)}</div>` : ''}</button>
+      ${open && sal() && videoHow(it.name) ? `<a class="link" href="${videoHow(it.name)}" target="_blank" rel="noopener" style="flex:none">${ic('play')} Vídeo</a>` : ''}
       ${how ? `<button class="info ${open ? 'on' : ''}" data-a="how" data-k="${hk}" aria-label="Cómo se hace">?</button>` : ''}
       <button data-a="ck" data-i="${i}" data-k="${k}" aria-label="Marcar"><span class="check ${on ? 'on' : ''}">${on ? ic('check') : ''}</span></button></div>`;
   }).join('')}</div>`,
 });
 
 // Tarjeta "Cómo hacerlo" de cada ejercicio
+function techCardSalud(s) {
+  const t = techSalud(s);
+  if (!t) return '';
+  const open = state.settings.techOpen !== false;
+  const vid = t.video || searchVideo(stepName(s));
+  const row = (a, b) => (b ? `<div class="phase"><span class="acc">${a}</span><span>${esc(b)}</span></div>` : '');
+  return `<div class="card tech">
+    <button class="row" style="width:100%" data-a="techToggle"><span style="font-weight:600">Cómo se hace</span><span class="muted">${ic(open ? 'up' : 'down')}</span></button>
+    ${open ? `<ol>${t.steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>
+      ${row('Dónde lo notas', t.feel)}${row('Cuidado con', t.care)}${row('Más fácil', t.easier)}
+      <a class="ghost" href="${vid}" target="_blank" rel="noopener" style="margin-top:14px">${ic('play')} ${t.video ? 'Ver vídeo' : 'Buscar un vídeo'}</a>
+      ${['strength', 'bodyweight'].includes(s.type) ? '<div class="muted small" style="margin-top:12px">Las últimas repeticiones cuestan más: es normal. Para cuando te quede el margen que marca la app.</div>' : ''}` : ''}
+  </div>`;
+}
+
 function techCard(s) {
+  if (sal()) return techCardSalud(s);
   const t = techFor(s);
   if (!t) return '';
   const open = state.settings.techOpen !== false;
@@ -287,24 +312,26 @@ function setsBlock(s, i, lg, kind) {
     if (k === active) {
       let st = '';
       if (kind === 'strength') {
-        st = stepper('reps', d.reps, 'Reps', i) + stepper('kg', d.kg, ex.equip === 'mancuernas' ? 'Kg/mano' : 'Kg', i) + (hasRir ? stepper('rir', d.rir, 'RIR', i) : '');
+        st = stepper('reps', d.reps, sal() ? 'Repeticiones' : 'Reps', i) + stepper('kg', d.kg, ex.equip === 'mancuernas' ? 'Kg/mano' : 'Kg', i) + (hasRir && !sal() ? stepper('rir', d.rir, 'RIR', i) : '');
       } else if (kind === 'bodyweight') {
         st = stepper('reps', d.reps, 'Reps', i) + (hasRir ? stepper('rir', d.rir, 'RIR', i) : '');
       } else {
         st = stepper('reps', d.reps, 'Dominadas', i) + stepper('neg', d.neg, 'Negativas', i);
       }
-      const n = kind === 'strength' ? (hasRir ? 3 : 2) : kind === 'bodyweight' ? (hasRir ? 2 : 1) : 2;
+      const n = kind === 'strength' ? (hasRir && !sal() ? 3 : 2) : kind === 'bodyweight' ? (hasRir ? 2 : 1) : 2;
+      const margin = sal() && hasRir ? `<div style="margin-top:12px"><div class="lbl" style="text-align:left;font-size:13px">¿Cuántas más podrías haber hecho?</div>
+        <div class="seg" style="width:100%">${MARGIN.map(([v, l]) => `<button style="flex:1;padding:8px 2px" class="${d.rir === v ? 'on' : ''}" data-a="margin" data-i="${i}" data-v="${v}">${l}</button>`).join('')}</div></div>` : '';
       rows.push(`<div class="active"><div class="row" style="margin-bottom:10px"><span class="acc small">Serie ${k + 1}${ui.editSet !== null ? ' · editando' : ''}</span>
         ${ui.editSet !== null ? `<button class="link" data-a="delSet" data-i="${i}" data-k="${k}" style="color:var(--danger);padding:0">Borrar</button>` : ''}</div>
-        <div class="stps" style="--n:${n}">${st}</div></div>`);
+        <div class="stps" style="--n:${n}">${st}</div>${margin}</div>`);
     } else if (x) {
       const c2 = kind === 'strength' ? `${kgf(x.kg)} kg` : kind === 'dominadas' ? `${x.neg} neg.` : '';
-      const c3 = kind === 'dominadas' ? '' : (x.rir !== null && x.rir !== undefined ? `RIR ${x.rir}` : '');
+      const c3 = kind === 'dominadas' ? '' : (x.rir !== null && x.rir !== undefined ? (sal() ? `+${marginLabel(x.rir)}` : `RIR ${x.rir}`) : '');
       rows.push(`<button class="setrow done" data-a="editSet" data-i="${i}" data-k="${k}"><span class="muted">${k + 1}</span><span>${x.reps} reps</span><span>${c2}</span><span>${c3}</span><span class="acc">${ic('check')}</span></button>`);
     } else {
       const c1 = kind === 'dominadas' ? `${s.pulls} dom.` : `${s.repMin}-${s.repMax}`;
       const c2 = kind === 'strength' ? `${kgf(s.sug?.kg)} kg` : kind === 'dominadas' ? `${s.neg} neg.` : '';
-      const c3 = hasRir ? `RIR ${s.rirText || s.rir}` : '';
+      const c3 = hasRir ? (sal() ? `+${s.rirText || s.rir}` : `RIR ${s.rirText || s.rir}`) : '';
       rows.push(`<div class="setrow todo"><span>${k + 1}</span><span>${c1}</span><span>${c2}</span><span>${c3}</span><span></span></div>`);
     }
   }
@@ -316,23 +343,46 @@ function setsPrimary(s, i, lg, active) {
   return `<button class="btn" data-a="logSet" data-i="${i}">${ui.editSet !== null ? 'Guardar cambios' : `Apuntar serie ${active + 1}`}</button>`;
 }
 
+// Frases sencillas para explicar el peso de hoy (plan salud)
+function friendlyReason(sug) {
+  if (!sug) return '';
+  const r = sug.reason || '';
+  if (sug.trend === 'new') return 'Primera vez: elige un peso con el que puedas hacer 15 repeticiones con margen. Mejor quedarte corta que pasarte';
+  if (r.startsWith('Vuelves')) return r.replace(/: −(\d+) %/, ': empieza con un poco menos de peso (−$1 %)');
+  if (r.startsWith('Descarga')) return 'Semana suave: el mismo peso, sin apurar';
+  const top = sug.last?.target?.repMax || 15;
+  if (sug.trend === 'up2') return 'La última vez te sobró mucho: hoy toca subir el peso';
+  if (sug.trend === 'up') return `Hiciste ${top} en todas las series: sube un poco el peso y vuelve a ${sug.last?.target?.repMin || 12}`;
+  if (sug.trend === 'down') return r.includes('mínimo') ? 'La última vez no llegaste al mínimo: baja un poco el peso' : 'La última vez costó demasiado: baja un poco el peso';
+  return 'El mismo peso: intenta hacer alguna repetición más que la última vez';
+}
+const hurtLink = (i) => (sal() ? `<button class="link" data-a="hurt" data-i="${i}" style="color:var(--muted)">${ic('shield')} Me molesta: saltar este ejercicio</button>` : '');
+function chipsSalud(s, ex) {
+  const c = [`${s.sets} series`, `${s.repMin}-${s.repMax} repeticiones${ex?.side ? ' ' + ex.side : ''}`];
+  if (s.rir !== null && s.rir !== undefined) c.push(`Margen ${s.rirText || s.rir}`);
+  c.push(`Descanso ${s.restText}`);
+  if (s.deload) c.push('Semana suave');
+  return c;
+}
+
 R.strength = (s, i, lg) => {
   const ex = EX[s.key];
   const { html, active } = setsBlock(s, i, lg, 'strength');
-  const chips = [`${s.sets} × ${s.repMin}-${s.repMax}${ex.side ? ' ' + ex.side : ''}`];
+  let chips = [`${s.sets} × ${s.repMin}-${s.repMax}${ex.side ? ' ' + ex.side : ''}`];
   if (s.rir !== null) chips.push(`RIR ${s.rirText || s.rir}`);
   chips.push(`Descanso ${s.restText}`);
   if (s.deload) chips.push('Descarga');
+  if (sal()) chips = chipsSalud(s, ex);
   const kg = s.sug?.kg;
   return {
     chips,
     body: `<div class="card"><div class="row" style="align-items:flex-start">
-        <div><div class="muted">Peso sugerido</div>
-          <div class="big" style="margin-top:2px">${kg ? kgf(kg) + ' <small>kg' + (ex.equip === 'mancuernas' ? ' por mano' : '') + '</small>' : '<span style="font-size:22px">Elige peso</span>'}</div></div>
+        <div><div class="muted">${sal() ? 'Peso para hoy' : 'Peso sugerido'}</div>
+          <div class="big" style="margin-top:2px">${kg ? kgf(kg) + ' <small>kg' + (ex.equip === 'mancuernas' ? ' por mano' : '') + '</small>' : `<span style="font-size:22px">${sal() ? 'Elige un peso' : 'Elige peso'}</span>`}</div></div>
         <div style="text-align:right"><div class="muted">Última vez</div><div class="small" style="margin-top:4px;color:var(--text2)">${esc(s.lastText || 'Primera sesión')}</div></div>
       </div>
-      <div class="row" style="margin-top:10px"><span class="muted small">${esc(s.sug?.reason || '')}</span>${trendChip(s.sug)}</div></div>
-      ${html}${restCard()}${noteCard(s)}
+      <div class="row" style="margin-top:10px"><span class="muted small">${esc(sal() ? friendlyReason(s.sug) : s.sug?.reason || '')}</span>${trendChip(s.sug)}</div></div>
+      ${html}${restCard()}${noteCard(s)}${hurtLink(i)}
       ${s.swap ? `<button class="link" data-a="swap" data-i="${i}">${ic('swap')} Cambiar por ${esc(EX[s.swap].name.toLowerCase())}</button>` : ''}`,
     primary: setsPrimary(s, i, lg, active),
   };
@@ -340,15 +390,16 @@ R.strength = (s, i, lg) => {
 
 R.bodyweight = (s, i, lg) => {
   const { html, active } = setsBlock(s, i, lg, 'bodyweight');
-  const chips = [`${s.sets} × ${s.repMin}-${s.repMax}`];
+  let chips = [`${s.sets} × ${s.repMin}-${s.repMax}`];
   if (s.rir !== null && s.rir !== undefined) chips.push(`RIR ${s.rir}`);
   chips.push(`Descanso ${s.restText}`);
+  if (sal()) chips = chipsSalud(s, EX[s.key]);
   let info = '';
   if (s.key === 'flexiones') info = s.level ? 'Nivel 2: pies elevados. Cuando hagas 3 × 15, añade una pausa abajo de 1 segundo.' : 'Cuando hagas 3 × 15, la app te sube a pies elevados.';
   return {
     chips,
     body: `<div class="card row"><div><div class="muted">Última vez</div><div style="margin-top:3px">${esc(s.lastText || 'Primera sesión')}</div></div></div>
-      ${info ? `<div class="muted small">${info}</div>` : ''}${html}${restCard()}${noteCard(s)}
+      ${info ? `<div class="muted small">${info}</div>` : ''}${html}${restCard()}${noteCard(s)}${hurtLink(i)}
       ${s.swap ? `<button class="link" data-a="swap" data-i="${i}">${ic('swap')} Cambiar por ${esc(EX[s.swap].name.toLowerCase())}</button>` : ''}`,
     primary: setsPrimary(s, i, lg, active),
   };
@@ -397,7 +448,7 @@ R.hold = (s, i, lg) => {
       <div style="display:flex;flex-direction:column;gap:6px">${rows}</div>
       ${done < total && !running ? `<button class="link" data-a="holdMark" data-i="${i}">${ic('check')} Marcar hecha sin cronómetro</button>` : ''}
       ${done ? `<button class="link" data-a="holdUndo" data-i="${i}">${ic('undo')} Deshacer última</button>` : ''}
-      ${restCard()}${noteCard(s)}`,
+      ${restCard()}${noteCard(s)}${hurtLink(i)}`,
     primary: done >= total ? null : running
       ? `<button class="ghost" data-a="holdCancel">Cancelar</button>`
       : `<button class="btn" data-a="holdStart" data-i="${i}">${ic('play')} Empezar ${s.sec} s</button>`,
@@ -570,7 +621,8 @@ function sessionView() {
     <div class="prog">${c.steps.map((_, k) => `<div class="${k === i ? 'c' : stepDone(k) ? 'd' : ''}"></div>`).join('')}</div>
     <div><div class="h2" style="font-size:24px">${title}</div>
       ${tempo ? `<div class="acc small" style="margin-top:6px;font-weight:600">${esc(tempo)}</div>` : ''}
-      ${r.chips ? `<div class="chips" style="margin-top:10px">${r.chips.map((x) => `<span class="chip">${esc(x)}</span>`).join('')}</div>` : ''}</div>
+      ${r.chips ? `<div class="chips" style="margin-top:10px">${r.chips.map((x) => `<span class="chip">${esc(x)}</span>`).join('')}</div>` : ''}
+      ${sal() && r.chips ? `<button class="link" data-a="dicOpen" style="padding:8px 0 0;color:var(--muted)">${ic('book')} ¿Qué significa cada cosa?</button>` : ''}</div>
     ${r.body}
   </div>
   <div class="footer"><div class="in">${primary}
@@ -663,7 +715,8 @@ function summaryView() {
       const sg = suggest(state, e.key, { ...e.target, deload: false }, { date: rec.date, ...e });
       const w = Math.min(...e.sets.map((x) => x.kg));
       const reps = e.sets.map((x) => x.reps).join(' · ');
-      return `<div class="li"><div class="grow"><div>${esc(EX[e.key].name)}</div><div class="muted small">${reps} con ${kgf(w)} kg${sg.reason ? ' · ' + esc(sg.reason) : ''}</div></div>
+      const why = sal() ? friendlyReason(sg) : sg.reason;
+      return `<div class="li"><div class="grow"><div>${esc(EX[e.key].name)}</div><div class="muted small">${reps} con ${kgf(w)} kg${why ? ' · ' + esc(why) : ''}</div></div>
         <span class="trend ${sg.trend.startsWith('up') ? 'up' : sg.trend === 'down' ? 'down' : ''}">${sg.trend === 'up' ? '↑' : sg.trend === 'up2' ? '↑↑' : sg.trend === 'down' ? '↓' : '='} ${kgf(sg.kg)} kg</span></div>`;
     }
     if (e.key === 'flexiones') {
@@ -1157,6 +1210,11 @@ function ajustesView() {
     : `<div class="li"><div class="grow"><div>Objetivo semanal</div><div class="muted small">${TARGET} sesiones. Con las ${TARGET} hechas, la app te ofrece una 5.ª opcional</div></div></div>
       <div class="li"><div class="grow"><div>Modo exámenes</div><div class="muted small">${state.exam.active ? 'Activo desde el ' + niceDate(state.exam.since, false) : 'Pone el plan en pausa'}</div></div>${sw(state.exam.active, 'exam')}</div>`}
     </div>
+    ${sal() ? `<div class="sec">Ayuda</div>
+    <div class="list">
+      <button class="li" data-a="introAgain"><span>Cómo funciona la app</span>${ic('right')}</button>
+      <button class="li" data-a="dicOpen"><div class="grow"><div>Diccionario y consejos</div><div class="muted small">Serie, margen, semana suave… explicado con sencillez</div></div>${ic('book')}</button>
+    </div>` : ''}
     <div class="sec">Ejercicios</div>
     <div class="list">
       <button class="li" data-a="sub" data-v="inc"><span>Incrementos de peso</span>${ic('right')}</button>
@@ -1238,6 +1296,26 @@ function openProfile(p) {
   render(); window.scrollTo(0, 0);
 }
 
+function introView() {
+  const pr = activeProfile();
+  return `<div class="screen profiles">
+    <img src="icons/kleos.svg" alt="" class="logo">
+    <div style="text-align:center"><div class="title">Hola, ${esc(pr.name)}</div><div class="muted" style="margin-top:6px">Así funciona tu app</div></div>
+    <div class="list">${INTRO.map(([a, b], k) => `<div class="li" style="align-items:flex-start;gap:12px"><span class="avatar sm" style="margin-top:2px">${k + 1}</span>
+      <div class="grow"><div style="font-weight:600">${esc(a)}</div><div class="muted small" style="margin-top:3px">${esc(b)}</div></div></div>`).join('')}</div>
+    <button class="btn" data-a="introOk">${ui.intro ? 'Entendido' : 'Empezar'}</button>
+  </div>`;
+}
+
+function dicSheet() {
+  return `<div class="overlay" data-a="dicClose"><div class="sheet" data-stop>
+    <div class="row"><div class="h2">Diccionario</div><button data-a="dicClose" aria-label="Cerrar">${ic('x')}</button></div>
+    <div class="list">${GLOSARIO.map(([a, b]) => `<div class="li" style="display:block"><div style="font-weight:600">${esc(a)}</div><div class="muted small" style="margin-top:3px">${esc(b)}</div></div>`).join('')}</div>
+    <div class="h2" style="font-size:17px">Consejos importantes</div>
+    <div class="list">${PAUTAS.map((x) => `<div class="li" style="align-items:flex-start;gap:10px"><span class="acc" style="flex:none">${ic('check')}</span><span class="small" style="color:var(--text2)">${esc(x)}</span></div>`).join('')}</div>
+  </div></div>`;
+}
+
 function navBar() {
   const t = [['hoy', 'home', 'Hoy'], ['plan', 'calendar', 'Plan'], ['progreso', 'chart', 'Progreso'], ['ajustes', 'sliders', 'Ajustes']];
   return `<nav class="nav"><div class="in">${t.map(([k, i, l]) => `<button class="${ui.tab === k ? 'on' : ''}" data-a="tab" data-v="${k}">${ic(i)}${l}</button>`).join('')}</div></nav>`;
@@ -1257,6 +1335,7 @@ function render() {
   const root = document.getElementById('app');
   let html;
   if (ui.profiles || !activeProfile()) html = profilesView();
+  else if (sal() && (!state.settings.introSeen || ui.intro)) html = introView();
   else if (ui.view === 'session' && state.current) html = sessionView();
   else if (ui.view === 'summary' && state.current) html = summaryView();
   else if (ui.view === 'preview' && ui.preview) html = previewView() + navBar();
@@ -1268,6 +1347,7 @@ function render() {
   if (ui.toast) {
     html += `<div class="toast"><span>${esc(ui.toast.text)}</span>${ui.toast.actionLabel ? `<button class="link" data-a="toastAct" style="padding:0">${esc(ui.toast.actionLabel)}</button>` : ''}</div>`;
   }
+  if (ui.dic) html += dicSheet();
   html += matchHtml();
   html += dialogHtml();
   root.innerHTML = html;
@@ -1334,6 +1414,7 @@ const A = {
     const dr = { ...draftFor(i) };
     if (!(dr.reps > 0) && s.type !== 'dominadas') { toast('Pon las repeticiones'); return; }
     if (s.type === 'strength' && !(dr.kg > 0)) { toast('Pon el peso que has usado'); return; }
+    if (sal() && s.type === 'strength' && s.rir !== null && s.rir !== undefined && (dr.rir === null || dr.rir === undefined)) { toast('Elige cuántas más podrías haber hecho'); return; }
     if (ui.editSet !== null) { lg.sets[ui.editSet] = dr; ui.editSet = null; lg.draft = null; commit(); return; }
     lg.sets.push(dr); lg.draft = null;
     startRest(s.rest, `Descanso · ${s.restText}`);
@@ -1433,6 +1514,23 @@ const A = {
   profOpen: () => { ui.profiles = true; pushNav(); render(); window.scrollTo(0, 0); },
   profClose: () => { ui.profiles = false; render(); },
   profPick: (d) => { const p = PROFILES.find((x) => x.id === d.id); if (p) openProfile(p); },
+  margin: (d) => { const i = Number(d.i), lg = logOf(i); lg.draft = { ...draftFor(i), rir: Number(d.v) }; commit(); },
+  hurt: (d) => {
+    const i = Number(d.i);
+    dialog({ title: '¿Te molesta algo?', text: 'Si notas un dolor raro, que no es el cansancio normal del músculo, deja este ejercicio por hoy. Lo apuntamos en las notas y pasas al siguiente.',
+      okLabel: 'Saltar este ejercicio', cancelLabel: 'Seguir con él',
+      onOk: () => {
+        const c = cur(), name = stepName(c.steps[i]);
+        c.note = (c.note ? c.note + '\n' : '') + `Molestia en: ${name}`;
+        logOf(i).hurt = true; c.rest = null; c.hold = null;
+        if (i < c.steps.length - 1) goStep(i + 1);
+        setTimeout(() => toast('Apuntado en las notas'), 50);
+      } });
+  },
+  introOk: () => { state.settings.introSeen = true; ui.intro = false; commit(); window.scrollTo(0, 0); },
+  introAgain: () => { ui.intro = true; pushNav(); render(); window.scrollTo(0, 0); },
+  dicOpen: () => { ui.dic = true; pushNav(); render(); },
+  dicClose: (d, el, e) => { if (e.target.closest('[data-stop]') && !el.matches('button')) return; ui.dic = false; render(); },
   walkDone: () => { const t = today(); if (!state.walks.some((x) => x.date === t)) state.walks.push({ date: t }); commit(); toast('Paseo apuntado'); },
   walkUndo: () => { const t = today(); state.walks = state.walks.filter((x) => x.date !== t); commit(); },
   mStart: (d) => { const i = Number(d.i), s = cur().steps[i]; cur().rest = null; cur().mt = { step: i, field: d.f, startedAt: Date.now() }; buzz(120); commit(); },
@@ -1630,6 +1728,8 @@ document.addEventListener('visibilitychange', () => {
 function pushNav() { try { history.pushState({ n: Date.now() }, ''); } catch (e) { /* nada */ } }
 window.addEventListener('popstate', () => {
   if (ui.dialog) { ui.dialog = null; render(); pushNav(); return; }
+  if (ui.dic) { ui.dic = false; render(); return; }
+  if (ui.intro) { ui.intro = false; render(); return; }
   if (ui.profiles && activeProfile()) { ui.profiles = false; render(); return; }
   if (ui.match) { ui.match = null; render(); return; }
   if (ui.showList) { ui.showList = false; render(); pushNav(); return; }

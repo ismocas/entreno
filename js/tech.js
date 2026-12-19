@@ -388,3 +388,200 @@ export function howFor(name) {
   const key = Object.keys(HOW).filter((k) => name.startsWith(k)).sort((a, b) => b.length - a.length)[0];
   return key ? HOW[key] : '';
 }
+
+// ---------- Plan salud (perfil de Mari): técnica explicada paso a paso ----------
+// steps: pasos numerados · feel: dónde lo notas · care: cuidado con · easier: versión más fácil · video: vídeo de ejemplo
+const yt = (id) => `https://youtube.com/shorts/${id}`;
+export const TECH_SALUD = {
+  mGoblet: {
+    steps: ['De pie, con los pies un poco más abiertos que las caderas y las puntas algo hacia fuera',
+      'Sujeta una mancuerna de pie, pegada al pecho, con las dos manos',
+      'Baja como si fueras a sentarte en una silla: el culete hacia atrás y hacia abajo',
+      'Baja hasta donde puedas con la espalda recta (lo ideal: muslos paralelos al suelo)',
+      'Sube empujando el suelo con todo el pie'],
+    feel: 'Muslos y glúteos', care: 'Que las rodillas no se vayan hacia dentro y que los talones no se despeguen del suelo',
+    easier: 'Baja solo hasta rozar una silla, o hazla sin peso', video: yt('d_8xKB8qYVg'),
+  },
+  mRemo: {
+    steps: ['Apoya en el banco la mano y la rodilla del mismo lado; la otra pierna, en el suelo',
+      'Espalda recta, paralela al suelo, y la mirada hacia el suelo',
+      'Con la otra mano coge la mancuerna, con el brazo estirado',
+      'Tira llevando el codo hacia la cadera, pegado al cuerpo',
+      'Baja despacio hasta estirar el brazo. Haz todas con un brazo y luego cambia'],
+    feel: 'La espalda, por debajo del hombro, y la parte de atrás del brazo',
+    care: 'No gires el tronco para subir el peso ni encojas el hombro hacia la oreja',
+    easier: 'Menos peso y un recorrido más corto', video: yt('-RngKKzbEnI'),
+  },
+  mMilitar: {
+    steps: ['Pon el respaldo del banco recto y siéntate con la espalda bien apoyada',
+      'Sube las mancuernas a la altura de los hombros, con las palmas mirando al frente',
+      'Empuja hacia arriba hasta casi estirar los brazos',
+      'Baja despacio hasta la altura de los hombros'],
+    feel: 'Hombros y parte de atrás del brazo', care: 'No arquees la espalda ni la despegues del respaldo. No choques las mancuernas arriba',
+    easier: 'Menos peso, o un brazo cada vez', video: yt('IuR427toLXE'),
+  },
+  mRumano: {
+    steps: ['De pie, con los pies a la anchura de las caderas y una mancuerna en cada mano delante de los muslos',
+      'Dobla un poco las rodillas y déjalas así todo el rato',
+      'Lleva el culete hacia atrás, como si cerraras una puerta con él, bajando el tronco con la espalda recta',
+      'Las mancuernas bajan pegadas a las piernas, hasta debajo de las rodillas o hasta donde notes que estira la parte de atrás del muslo',
+      'Vuelve arriba llevando la cadera hacia delante y apretando los glúteos'],
+    feel: 'Parte de atrás de los muslos y glúteos. Nunca en la zona lumbar',
+    care: 'La espalda siempre recta, sin redondearla. Si notas la zona lumbar, baja menos',
+    easier: 'Menos recorrido o sin peso, mirándote de lado en un espejo', video: yt('SAdzug-v7D0'),
+  },
+  mPuente: {
+    steps: ['Tumbada boca arriba, con las rodillas dobladas y los pies apoyados a la anchura de las caderas',
+      'Pon la mancuerna sobre la cadera y sujétala con las dos manos',
+      'Sube la cadera apretando los glúteos hasta que rodillas, cadera y hombros queden en línea',
+      'Aguanta 1 segundo arriba y baja despacio'],
+    feel: 'Glúteos', care: 'No arquees la espalda arriba: lo que sube es el glúteo, no la zona lumbar',
+    easier: 'Sin mancuerna', video: yt('HbCT4VFqGnE'),
+  },
+  mZancada: {
+    steps: ['De pie, con una mano en la pared o en una silla si lo necesitas',
+      'Da un paso largo hacia atrás con una pierna',
+      'Baja recta hasta que la rodilla de atrás casi toque el suelo',
+      'Vuelve empujando con el talón de la pierna de delante. Alterna las piernas'],
+    feel: 'Muslos y glúteos, sobre todo de la pierna de delante',
+    care: 'Que la rodilla de delante no se vaya hacia dentro y el tronco quede recto',
+    easier: 'Paso más corto, bajando menos y siempre apoyada',
+  },
+  mPress: {
+    steps: ['Tumbada en el banco plano, con los pies firmes en el suelo',
+      'Mancuernas a los lados del pecho, con los codos algo por debajo de los hombros (no abiertos en cruz)',
+      'Empuja hacia arriba hasta casi estirar los brazos',
+      'Baja despacio hasta la altura del pecho'],
+    feel: 'Pecho y parte de atrás del brazo', care: 'Hombros pegados al banco y muñecas rectas. No dejes caer las mancuernas al bajar',
+    easier: 'Menos peso o un recorrido más corto', video: yt('JcNt92ufIzM'),
+  },
+  mRemoApoyado: {
+    steps: ['Pon el banco inclinado y túmbate boca abajo, con el pecho apoyado en él',
+      'Deja colgar los brazos con una mancuerna en cada mano',
+      'Tira llevando los codos hacia atrás, pegados al cuerpo, y junta los omóplatos',
+      'Baja despacio hasta estirar los brazos'],
+    feel: 'Espalda alta, entre los omóplatos', care: 'No despegues el pecho del banco ni encojas los hombros hacia las orejas',
+    easier: 'Menos peso',
+  },
+  mBirdDog: {
+    steps: ['A cuatro patas: manos debajo de los hombros y rodillas debajo de la cadera',
+      'Estira a la vez un brazo hacia delante y la pierna contraria hacia atrás',
+      'Aguanta 2 segundos con la espalda recta, como una mesa',
+      'Vuelve despacio y cambia de lado'],
+    feel: 'Abdomen, glúteo y espalda', care: 'Que la espalda no se hunda ni gire. Lento y sin balanceos',
+    easier: 'Estira solo la pierna o solo el brazo', video: yt('HF4eJtPEVkA'),
+  },
+  mEscalon: {
+    steps: ['Ponte delante de un escalón firme (un peldaño de la escalera vale), con una mano en la pared o la barandilla si hace falta',
+      'Sube un pie entero al escalón', 'Empuja con esa pierna hasta subir del todo',
+      'Baja despacio. Haz todas con una pierna y luego cambia'],
+    feel: 'Muslo y glúteo de la pierna que sube', care: 'Pisa con el pie entero y que la rodilla no se vaya hacia dentro',
+    easier: 'Un escalón más bajo',
+  },
+  mPmUna: {
+    steps: ['De pie junto a una pared, con una mano apoyada', 'Pon el peso en una pierna, con la rodilla un poco doblada',
+      'Inclina el tronco hacia delante mientras la otra pierna se va hacia atrás, recta',
+      'Baja hasta donde mantengas el equilibrio con la espalda recta y vuelve despacio'],
+    feel: 'Parte de atrás del muslo y glúteo de la pierna de apoyo. También trabaja el equilibrio',
+    care: 'La cadera recta, sin abrirla hacia un lado. Mejor poco recorrido y controlado',
+    easier: 'Menos recorrido y la mano siempre en la pared', video: yt('Jsv-wCUnfPU'),
+  },
+  'Plancha frontal': {
+    steps: ['Antebrazos en el suelo, con los codos debajo de los hombros',
+      'Estira las piernas y apóyate en las puntas de los pies (o en las rodillas)',
+      'Cuerpo recto: ni el culete arriba ni la cadera hundida', 'Aprieta el abdomen y los glúteos y respira con normalidad'],
+    feel: 'Abdomen', care: 'Si notas la zona lumbar, apoya las rodillas o para', easier: 'Con las rodillas apoyadas', video: yt('hewhebEguIQ'),
+  },
+  'Plancha lateral': {
+    steps: ['Tumbada de lado, apoyada en el antebrazo, con el codo debajo del hombro', 'Rodillas dobladas y apoyadas en el suelo',
+      'Sube la cadera hasta que el cuerpo quede recto de la cabeza a las rodillas', 'Aguanta respirando con normalidad y cambia de lado'],
+    feel: 'El costado del abdomen', care: 'Que la cadera no se caiga hacia el suelo ni se vaya hacia atrás',
+    easier: 'Menos tiempo, o la otra mano apoyada en el suelo delante de ti',
+  },
+  'Equilibrio a una pierna': {
+    steps: ['De pie, junto a una pared por si acaso', 'Levanta un pie del suelo, con la rodilla doblada',
+      'Mira a un punto fijo delante de ti y aguanta', 'Cambia de pierna'],
+    feel: 'Tobillo, pierna y abdomen trabajando para no perder el equilibrio', care: 'Ten siempre la pared a mano',
+    easier: 'Apoya la punta de un dedo en la pared',
+  },
+  // ---- Gimnasio ----
+  mPrensa: {
+    steps: ['Siéntate con la espalda y la cadera bien apoyadas en el respaldo', 'Pies en la plataforma, a la anchura de las caderas',
+      'Quita el seguro y baja despacio hasta que las rodillas formen un ángulo recto', 'Empuja hasta casi estirar las piernas, sin bloquear las rodillas'],
+    feel: 'Muslos y glúteos', care: 'Que la cadera no se despegue del asiento al bajar', easier: 'Menos peso y bajar menos',
+  },
+  mRemoPolea: {
+    steps: ['Sentada, con los pies apoyados y las rodillas un poco dobladas', 'Coge el agarre con los brazos estirados y la espalda recta',
+      'Tira llevando los codos hacia atrás, pegados al cuerpo, y junta los omóplatos', 'Vuelve despacio hasta estirar los brazos'],
+    feel: 'Espalda, entre y por debajo de los omóplatos', care: 'No te eches hacia atrás para tirar del peso', easier: 'Menos peso',
+  },
+  mHombroMaq: {
+    steps: ['Ajusta el asiento para que las asas queden a la altura de los hombros', 'Espalda bien apoyada en el respaldo',
+      'Empuja hacia arriba hasta casi estirar los brazos', 'Baja despacio'],
+    feel: 'Hombros', care: 'No arquees la espalda ni bloquees los codos de golpe', easier: 'Menos peso',
+  },
+  mPechoMaq: {
+    steps: ['Ajusta el asiento para que las asas queden a la altura del pecho', 'Espalda apoyada en el respaldo',
+      'Empuja al frente hasta casi estirar los brazos', 'Vuelve despacio'],
+    feel: 'Pecho y parte de atrás del brazo', care: 'Los hombros, atrás y abajo, sin encogerlos', easier: 'Menos peso',
+  },
+  mJalon: {
+    steps: ['Siéntate con los muslos sujetos bajo el rodillo', 'Coge la barra algo más abierta que los hombros',
+      'Tira de la barra hacia la parte alta del pecho, llevando los codos hacia abajo', 'Sube despacio hasta estirar los brazos'],
+    feel: 'Espalda, a los lados', care: 'No te balancees ni lleves la barra por detrás de la cabeza', easier: 'Menos peso',
+  },
+  // ---- Sin material ----
+  mSentSilla: {
+    steps: ['De pie delante de una silla, con los pies a la anchura de las caderas', 'Baja despacio llevando el culete hacia atrás',
+      'Roza la silla sin dejarte caer', 'Sube empujando el suelo con todo el pie'],
+    feel: 'Muslos y glúteos', care: 'Que las rodillas no se vayan hacia dentro', easier: 'Siéntate del todo un momento antes de subir',
+  },
+  mRemoGarrafa: {
+    steps: ['Apoya una mano y una rodilla en una silla firme', 'Con la otra mano coge una garrafa de agua o una mochila con peso',
+      'Tira llevando el codo hacia la cadera, pegado al cuerpo', 'Baja despacio. Haz todas con un brazo y luego cambia'],
+    feel: 'Espalda y parte de atrás del brazo', care: 'No gires el tronco para subir el peso', easier: 'Una garrafa más pequeña',
+  },
+  mPressBotellas: {
+    steps: ['Sentada en una silla, con la espalda recta', 'Una botella de agua llena en cada mano, a la altura de los hombros',
+      'Empuja hacia arriba hasta casi estirar los brazos', 'Baja despacio'],
+    feel: 'Hombros', care: 'No arquees la espalda', easier: 'Botellas más pequeñas',
+  },
+  mBisagra: {
+    steps: ['De pie, con una mochila con algo de peso pegada al pecho', 'Rodillas un poco dobladas',
+      'Lleva el culete hacia atrás bajando el tronco con la espalda recta', 'Vuelve arriba apretando los glúteos'],
+    feel: 'Parte de atrás de los muslos y glúteos', care: 'Espalda siempre recta; si notas la zona lumbar, baja menos', easier: 'Sin mochila',
+  },
+  mPuenteSuelo: {
+    steps: ['Tumbada boca arriba, rodillas dobladas y pies apoyados', 'Sube la cadera apretando los glúteos',
+      'Aguanta 2 segundos arriba', 'Baja despacio'],
+    feel: 'Glúteos', care: 'No arquees la espalda arriba', easier: 'Sin la pausa arriba', video: yt('Re9RqrxGKvk'),
+  },
+  mFlexInclinada: {
+    steps: ['Manos en el borde de la encimera o una mesa firme, algo más abiertas que los hombros', 'Da unos pasos atrás hasta que el cuerpo quede recto e inclinado',
+      'Baja el pecho hacia la encimera doblando los codos', 'Empuja hasta estirar los brazos'],
+    feel: 'Pecho y parte de atrás del brazo', care: 'El cuerpo recto, sin hundir la cadera', easier: 'Más cerca de la encimera, o con las manos en la pared',
+  },
+  mYT: {
+    steps: ['Tumbada boca abajo, con la frente apoyada en una toalla doblada', 'Sube los brazos estirados formando una Y y bájalos',
+      'Después ábrelos en cruz formando una T y bájalos', 'Junta los omóplatos en cada subida'],
+    feel: 'Espalda alta y parte de atrás de los hombros', care: 'No levantes la cabeza ni arquees la zona lumbar', easier: 'Recorrido más pequeño',
+  },
+};
+TECH_SALUD.mZancadaSin = TECH_SALUD.mZancada;
+
+// Calentamiento y estiramientos del plan salud
+Object.assign(HOW, {
+  'Movilidad articular': 'Haz 10 círculos lentos con cada articulación: tobillos, rodillas, hombros, muñecas y cuello (el cuello, despacio y con cuidado)',
+  'Gato-vaca': 'A cuatro patas. Al soltar el aire, redondea la espalda mirando al ombligo; al cogerlo, húndela suavemente mirando al frente',
+  'Sentadilla al aire': 'Sin peso: baja como si te sentaras en una silla, con la espalda recta, y vuelve a subir',
+  'Pectoral sujetándote a algo': 'Sujétate al marco de una puerta o a una pared con el brazo estirado a la altura del hombro y gira el cuerpo hacia el otro lado hasta notar el estiramiento en el pecho',
+  'Piriforme': 'Tumbada boca arriba, cruza un tobillo sobre la rodilla contraria y tira suavemente de esa pierna hacia el pecho. Lo notarás en el glúteo',
+});
+const VIDEO_HOW = {
+  'Gato-vaca': yt('BWxZLqWKtGE'), 'Puente de glúteo sin peso': yt('Re9RqrxGKvk'), 'Sentadilla al aire': yt('aT-f3mksVQg'),
+  'Pectoral sujetándote a algo': yt('XQTovECG4_c'), 'Isquiotibiales': yt('K0WNeH9ivkw'), 'Piriforme': yt('epLPmRTfPo8'), 'Cuádriceps': yt('WVcBIydHReY'),
+};
+export function techSalud(step) { return (step.key && TECH_SALUD[step.key]) || TECH_SALUD[step.name] || null; }
+export function videoHow(name) { return VIDEO_HOW[name] || null; }
+// Búsqueda en YouTube para lo que no tiene vídeo propio
+export const searchVideo = (name) => `https://www.youtube.com/results?search_query=${encodeURIComponent(name + ' ejercicio técnica')}`;
