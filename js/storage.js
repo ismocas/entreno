@@ -2,8 +2,14 @@
 // Cada perfil guarda sus datos en su propia clave; la lista de perfiles va aparte.
 import { today, parseDate, weeksBetween, weekStart } from './engine.js';
 
-const LEGACY = 'entreno.v1'; // datos de antes de los perfiles: pasan a ser el primer perfil, sin moverlos
-const INDEX = 'entreno.perfiles';
+const LEGACY = 'entreno.v1'; // datos de antes de los perfiles: son los del perfil de Ismael, sin moverlos
+const INDEX = 'entreno.perfiles'; // último perfil usado en este móvil
+
+// Perfiles fijos, cada uno con su plan: kleos (rendimiento) o salud (más sencillo y explicado)
+export const PROFILES = [
+  { id: 'ismael', name: 'Ismael', plan: 'kleos', key: LEGACY },
+  { id: 'mari', name: 'Mari', plan: 'salud', key: 'entreno.mari' },
+];
 let KEY = null; // clave del perfil activo (sin perfil elegido no se guarda nada)
 
 export function defaults() {
@@ -49,49 +55,31 @@ function migrate(st) {
 }
 
 // ---------- Perfiles ----------
-// Lista: {active: id del último perfil usado, list: [{id, key, name, plan}]}
-export function loadProfiles() {
-  let idx = null;
-  try { idx = JSON.parse(localStorage.getItem(INDEX)); } catch (e) { idx = null; }
-  if (!idx || !Array.isArray(idx.list)) {
-    idx = { active: null, list: [] };
-    // Si ya había datos de antes, se convierten en el primer perfil (sin nombre: la app lo pide)
-    if (localStorage.getItem(LEGACY)) { idx.list.push({ id: 'p1', key: LEGACY, name: '', plan: 'kleos' }); idx.active = 'p1'; }
-    saveProfiles(idx);
+// Devuelve el id del último perfil usado en este móvil (o null si aún no se ha elegido)
+export function lastProfile() {
+  let id = null;
+  try { id = JSON.parse(localStorage.getItem(INDEX))?.active || null; } catch (e) { id = null; }
+  if (!PROFILES.some((p) => p.id === id)) id = null;
+  // En el móvil que ya tenía datos de antes de los perfiles, son de Ismael
+  if (!id && localStorage.getItem(LEGACY)) { id = 'ismael'; setLastProfile(id); }
+  return id;
+}
+
+export function setLastProfile(id) {
+  try { localStorage.setItem(INDEX, JSON.stringify({ active: id })); } catch (e) { console.error('No se pudo guardar el perfil', e); }
+}
+
+// Cambia al perfil indicado y devuelve sus datos.
+// La primera vez que se usa un perfil en este móvil, empieza hoy en la semana 0 del plan.
+export function useProfile(p) {
+  KEY = p.key;
+  if (!localStorage.getItem(KEY)) {
+    const st = defaults();
+    st.settings.startDate = today();
+    save(migrate(st));
   }
-  return idx;
+  return load();
 }
-
-export function saveProfiles(idx) {
-  try { localStorage.setItem(INDEX, JSON.stringify(idx)); } catch (e) { console.error('No se pudo guardar la lista de perfiles', e); }
-}
-
-export function addProfile(idx, name, plan = 'kleos') {
-  const id = 'p' + Date.now().toString(36);
-  const p = { id, key: `entreno.p.${id}`, name, plan };
-  // Un perfil nuevo empieza hoy desde la semana 0 del plan
-  const st = defaults();
-  st.settings.startDate = today();
-  try { localStorage.setItem(p.key, JSON.stringify(migrate(st))); } catch (e) { console.error('No se pudo crear el perfil', e); }
-  idx.list.push(p);
-  saveProfiles(idx);
-  return p;
-}
-
-export function removeProfile(idx, id) {
-  const p = idx.list.find((x) => x.id === id);
-  if (!p) return;
-  try { localStorage.removeItem(p.key); } catch (e) { /* nada */ }
-  idx.list = idx.list.filter((x) => x.id !== id);
-  if (idx.active === id) idx.active = null;
-  saveProfiles(idx);
-}
-
-// Cambia al perfil indicado y devuelve sus datos
-export function useProfile(p) { KEY = p.key; return load(); }
-
-// Deja la app sin perfil activo (por ejemplo, tras borrar uno): no se guarda nada hasta elegir otro
-export function closeProfile() { KEY = null; }
 
 // Datos de un perfil sin activarlo (para la pantalla de perfiles)
 export function peekProfile(p) {

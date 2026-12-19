@@ -6,15 +6,15 @@ import {
   setExamMode, incrementFor, suggest, history, flexLevel, FLEX_LEVELS, pullTarget, negativesFor, exerciseStats,
   testResults, dropPct, todayPlan, mondayOf,
 } from './engine.js';
-import { load, save, askPersist, exportFile, parseImport, loadProfiles, saveProfiles, addProfile, removeProfile, useProfile, peekProfile, closeProfile } from './storage.js';
+import { load, save, askPersist, exportFile, parseImport, PROFILES, lastProfile, setLastProfile, useProfile, peekProfile } from './storage.js';
 import { techFor, howFor, NOTE_STRENGTH, NOTE_POWER } from './tech.js';
 
 // Perfiles: cada uno con su plan y sus datos. La app abre el último perfil usado.
-let profiles = loadProfiles();
-const activeProfile = () => profiles.list.find((p) => p.id === profiles.active) || null;
+let activeId = lastProfile();
+const activeProfile = () => PROFILES.find((p) => p.id === activeId) || null;
 let state = activeProfile() ? useProfile(activeProfile()) : load();
 const ui = { how: {}, tab: 'hoy', view: null, sub: null, preview: null, showList: false, editSet: null, openWeek: null,
-  progressKey: null, dialog: null, toast: null, match: null, calMonth: 0, profiles: !activeProfile(), nameDlg: null };
+  progressKey: null, dialog: null, toast: null, match: null, calMonth: 0, profiles: !activeProfile() };
 const mem = { restBuzzed: {}, gtIdx: null, gtBeep: {} };
 
 // ---------- Utilidades ----------
@@ -986,8 +986,7 @@ function ajustesView() {
   return `<div class="screen"><div class="title">Ajustes</div>
     <div class="sec">Perfil</div>
     <div class="list">
-      <button class="li" data-a="profRename"><span class="avatar sm">${esc(initial(pr?.name))}</span><div class="grow"><div>${esc(pr?.name || 'Sin nombre')}</div><div class="muted small">Cambiar el nombre</div></div>${ic('pencil')}</button>
-      <button class="li" data-a="profOpen"><span>Cambiar de perfil</span>${ic('right')}</button>
+      <button class="li" data-a="profOpen"><span class="avatar sm">${esc(initial(pr?.name))}</span><div class="grow"><div>${esc(pr?.name)}</div><div class="muted small">Cambiar de perfil</div></div>${ic('right')}</button>
     </div>
     <div class="sec">Plan</div>
     <div class="list">
@@ -1013,7 +1012,6 @@ function ajustesView() {
       <button class="li" data-a="export"><div class="grow"><div>Exportar copia</div><div class="muted small">${exp} · puedes guardarla en Drive o enviártela</div></div>${ic('share')}</button>
       <button class="li" data-a="download"><span>Descargar copia en el móvil</span>${ic('download')}</button>
       <button class="li" data-a="import"><span>Importar copia</span>${ic('upload')}</button>
-      <button class="li danger" data-a="profDelete"><span>Borrar este perfil</span>${ic('x')}</button>
     </div>
     <input type="file" id="imp" accept="application/json,.json" style="display:none">
     <div class="muted small" style="text-align:center;margin-top:8px">Entreno · v1.0 · tus datos se guardan solo en este móvil</div>
@@ -1054,41 +1052,36 @@ function avatarBtn() {
 }
 
 function profilesView() {
-  const rows = profiles.list.map((p) => {
+  const rows = PROFILES.map((p) => {
     const st = peekProfile(p);
     const last = st?.sessions?.length ? st.sessions.map((r) => r.date).sort().pop() : null;
     const sub = last ? `Último entreno: ${niceDate(last, false)}` : 'Sin entrenos todavía';
     return `<button class="card row prof" data-a="profPick" data-id="${p.id}"><span class="avatar lg">${esc(initial(p.name))}</span>
-      <div class="grow"><div class="h2">${esc(p.name || 'Sin nombre')}</div><div class="muted small" style="margin-top:3px">${sub}</div></div>${ic('right')}</button>`;
+      <div class="grow"><div class="h2">${esc(p.name)}</div><div class="muted small" style="margin-top:3px">${sub}</div></div>${ic('right')}</button>`;
   }).join('');
-  const empty = !profiles.list.length;
   return `<div class="screen profiles">
     <img src="icons/kleos.svg" alt="" class="logo">
-    <div style="text-align:center"><div class="title">${empty ? 'Hola' : '¿Quién entrena?'}</div>
-      ${empty ? '<div class="muted" style="margin-top:6px">Crea tu perfil para empezar</div>' : ''}</div>
+    <div class="title" style="text-align:center">¿Quién eres?</div>
     ${rows}
-    <button class="ghost" data-a="profAdd">${ic('plus')} ${empty ? 'Crear perfil' : 'Añadir perfil'}</button>
     ${activeProfile() ? '<button class="link" data-a="profClose" style="align-self:center">Volver</button>' : ''}
-    <div class="muted small" style="text-align:center;margin-top:8px">Cada perfil tiene su propio plan y sus datos, guardados solo en este móvil</div>
+    <div class="muted small" style="text-align:center;margin-top:8px">Cada perfil tiene su propio plan. La app recordará tu elección en este móvil</div>
   </div>`;
 }
 
-function nameDlgHtml() {
-  const d = ui.nameDlg;
-  if (!d) return '';
-  const titles = { add: 'Nuevo perfil', rename: 'Nombre del perfil', first: 'Ahora la app tiene perfiles' };
-  const texts = { add: '¿Cómo se llama quien va a entrenar?', rename: '', first: 'Todo lo que tenías guardado está en tu perfil. ¿Qué nombre le ponemos?' };
-  return `<div class="overlay center"><div class="dialog">
-    <div class="h2">${titles[d.mode]}</div>${texts[d.mode] ? `<div class="muted" style="font-size:14px">${texts[d.mode]}</div>` : ''}
-    <input class="field" id="pname" data-input="pname" maxlength="24" autocomplete="off" placeholder="Nombre" value="${esc(d.value)}">
-    <div style="display:flex;flex-direction:column;gap:8px">
-      <button class="btn" data-a="nameSave">${d.mode === 'add' ? 'Crear perfil' : 'Guardar'}</button>
-      ${d.mode === 'first' ? '' : '<button class="ghost" data-a="nameCancel">Cancelar</button>'}</div></div></div>`;
+// Perfil cuyo plan aún no está en la app
+function soonView() {
+  const pr = activeProfile();
+  return `<div class="screen profiles">
+    <img src="icons/kleos.svg" alt="" class="logo">
+    <div style="text-align:center"><div class="title">Hola, ${esc(pr.name)}</div>
+      <div class="muted" style="margin-top:8px">Tu plan de entrenamiento está casi listo. En cuanto esté, aparecerá aquí.</div></div>
+    <button class="ghost" data-a="profOpen">Cambiar de perfil</button>
+  </div>`;
 }
 
 // Abre un perfil: se cargan sus datos y la app vuelve a Hoy
 function openProfile(p) {
-  profiles.active = p.id; saveProfiles(profiles);
+  activeId = p.id; setLastProfile(p.id);
   state = useProfile(p);
   Object.assign(ui, { tab: 'hoy', view: null, sub: null, preview: null, showList: false, editSet: null, openWeek: null, progressKey: null,
     match: null, calMonth: 0, profiles: false });
@@ -1115,6 +1108,7 @@ function render() {
   const root = document.getElementById('app');
   let html;
   if (ui.profiles || !activeProfile()) html = profilesView();
+  else if (activeProfile().plan !== 'kleos') html = soonView();
   else if (ui.view === 'session' && state.current) html = sessionView();
   else if (ui.view === 'summary' && state.current) html = summaryView();
   else if (ui.view === 'preview' && ui.preview) html = previewView() + navBar();
@@ -1127,10 +1121,9 @@ function render() {
     html += `<div class="toast"><span>${esc(ui.toast.text)}</span>${ui.toast.actionLabel ? `<button class="link" data-a="toastAct" style="padding:0">${esc(ui.toast.actionLabel)}</button>` : ''}</div>`;
   }
   html += matchHtml();
-  html += nameDlgHtml();
   html += dialogHtml();
   root.innerHTML = html;
-  if (ui.nameDlg && ui.nameDlg.focus) { ui.nameDlg.focus = false; const el = document.getElementById('pname'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
+
   if (ui.view === 'session') lockOn(); else lockOff();
 }
 
@@ -1291,28 +1284,7 @@ const A = {
   },
   profOpen: () => { ui.profiles = true; pushNav(); render(); window.scrollTo(0, 0); },
   profClose: () => { ui.profiles = false; render(); },
-  profPick: (d) => { const p = profiles.list.find((x) => x.id === d.id); if (p) openProfile(p); },
-  profAdd: () => { ui.nameDlg = { mode: 'add', value: '', focus: true }; pushNav(); render(); },
-  profRename: () => { ui.nameDlg = { mode: 'rename', value: activeProfile()?.name || '', focus: true }; pushNav(); render(); },
-  nameCancel: () => { ui.nameDlg = null; render(); },
-  nameSave: () => {
-    const d = ui.nameDlg;
-    const name = (document.getElementById('pname')?.value ?? d.value).trim().slice(0, 24);
-    if (!name) { toast('Escribe un nombre'); return; }
-    if (profiles.list.some((p) => p.name.toLowerCase() === name.toLowerCase() && (d.mode === 'add' || p.id !== profiles.active))) { toast('Ya hay un perfil con ese nombre'); return; }
-    ui.nameDlg = null;
-    if (d.mode === 'add') { const p = addProfile(profiles, name); openProfile(p); toast(`Perfil de ${name} creado`); return; }
-    const p = activeProfile(); p.name = name; saveProfiles(profiles); render();
-    if (d.mode === 'rename') toast('Nombre cambiado');
-  },
-  profDelete: () => {
-    const p = activeProfile();
-    if (!p) return;
-    dialog({ title: `¿Borrar el perfil de ${p.name || 'este perfil'}?`,
-      text: `Se borran de este móvil todas sus sesiones y ajustes (${state.sessions.length} sesiones). No se puede deshacer: si quieres conservarlos, exporta antes una copia.`,
-      okLabel: 'Borrar perfil', danger: true,
-      onOk: () => { removeProfile(profiles, p.id); closeProfile(); state = load(); ui.profiles = true; ui.tab = 'hoy'; setTimeout(() => toast('Perfil borrado'), 50); } });
-  },
+  profPick: (d) => { const p = PROFILES.find((x) => x.id === d.id); if (p) openProfile(p); },
   export: () => doExport(true),
   download: () => doExport(false),
   import: () => document.getElementById('imp')?.click(),
@@ -1414,9 +1386,7 @@ document.addEventListener('change', (e) => {
 
 document.addEventListener('input', (e) => {
   if (e.target.dataset?.input === 'note' && state.current) { state.current.note = e.target.value; save(state); }
-  if (e.target.dataset?.input === 'pname' && ui.nameDlg) ui.nameDlg.value = e.target.value;
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset?.input === 'pname') A.nameSave(); });
 document.addEventListener('focusin', (e) => { if (e.target.matches?.('.stp input')) setTimeout(() => e.target.select(), 0); });
 
 // ---------- Temporizadores ----------
@@ -1478,7 +1448,6 @@ document.addEventListener('visibilitychange', () => {
 function pushNav() { try { history.pushState({ n: Date.now() }, ''); } catch (e) { /* nada */ } }
 window.addEventListener('popstate', () => {
   if (ui.dialog) { ui.dialog = null; render(); pushNav(); return; }
-  if (ui.nameDlg) { if (ui.nameDlg.mode === 'first') { pushNav(); return; } ui.nameDlg = null; render(); return; }
   if (ui.profiles && activeProfile()) { ui.profiles = false; render(); return; }
   if (ui.match) { ui.match = null; render(); return; }
   if (ui.showList) { ui.showList = false; render(); pushNav(); return; }
@@ -1510,9 +1479,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:' && swOn) {
 
 // ---------- Arranque ----------
 if (activeProfile() && state.current && state.current.date === today()) { ui.view = 'session'; pushNav(); }
-// Datos de antes de los perfiles: se pide el nombre una sola vez
-if (activeProfile() && !activeProfile().name) ui.nameDlg = { mode: 'first', value: '', focus: true };
 render();
 
 // Para probar desde la consola del navegador
-window.__entreno = { get state() { return state; }, set state(v) { state = v; save(state); render(); }, render, get profiles() { return profiles; } };
+window.__entreno = { get state() { return state; }, set state(v) { state = v; save(state); render(); }, render, get profile() { return activeProfile(); } };

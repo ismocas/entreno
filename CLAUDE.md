@@ -78,12 +78,13 @@ No hay días fijos: todo se recalcula a partir de las sesiones guardadas (un dí
 
 ## Perfiles (desde `entreno-v10`)
 
-- Al abrir, la app entra en el **último perfil usado**; se cambia con la inicial de arriba en Hoy o en Ajustes → Perfil.
-  Cada perfil tiene su plan y sus datos. Los nombres los escribe el usuario en el móvil: **nunca los pongas en el repositorio**.
-- Lista de perfiles en `localStorage` → `entreno.perfiles` = `{active, list: [{id, key, name, plan}]}`.
-  Los datos de cada perfil van en su clave: el primero (los datos de antes de los perfiles) sigue en `entreno.v1`;
-  los nuevos, en `entreno.p.<id>`. Un perfil nuevo empieza hoy en la semana 0.
-- `plan` indica qué plan sigue el perfil (de momento solo `kleos`, el plan de rendimiento).
+- Dos perfiles fijos, definidos en `PROFILES` (`js/storage.js`): **Ismael** (plan `kleos`, el de rendimiento)
+  y **Mari** (plan `salud`: más sencillo y todo mejor explicado). El usuario aceptó que estos dos nombres estén en el repositorio;
+  no añadas más datos de ellos.
+- La primera vez, la app pregunta "¿Quién eres?"; después recuerda el perfil en ese móvil (`entreno.perfiles` = `{active}`).
+  Se cambia con la inicial de arriba en Hoy o en Ajustes → Perfil.
+- Datos de cada perfil: Ismael en `entreno.v1` (los de siempre; en un móvil con esos datos, se elige Ismael solo)
+  y Mari en `entreno.mari`. Un perfil que se usa por primera vez en un móvil empieza ese día en la semana 0.
 - Las copias de seguridad son del perfil activo e importar sustituye solo los datos de ese perfil.
 
 ## Reglas para no romper nada
