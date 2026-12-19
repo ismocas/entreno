@@ -8,11 +8,18 @@ import {
 } from './engine.js';
 import { load, save, askPersist, exportFile, parseImport, PROFILES, lastProfile, setLastProfile, useProfile, peekProfile } from './storage.js';
 import { techFor, howFor, NOTE_STRENGTH, NOTE_POWER } from './tech.js';
+import { PLACES_SALUD, TARGET_SALUD, weekInfo as sWeekInfo, flow as sFlow, todayPlan as sTodayPlan, stepsGoal, isTestWeek as sIsTestWeek } from './salud.js';
 
 // Perfiles: cada uno con su plan y sus datos. La app abre el último perfil usado.
 let activeId = lastProfile();
 const activeProfile = () => PROFILES.find((p) => p.id === activeId) || null;
 let state = activeProfile() ? useProfile(activeProfile()) : load();
+// Plan del perfil activo: kleos (rendimiento) o salud (Mari)
+const sal = () => activeProfile()?.plan === 'salud';
+const curFlow = () => (sal() ? sFlow(state) : flow(state));
+const wInfo = (w) => (sal() ? sWeekInfo(w) : weekInfo(w));
+const target = () => (sal() ? TARGET_SALUD : TARGET);
+const ofPlan = (k) => (EX[k]?.plan === 'salud') === sal();
 const ui = { how: {}, tab: 'hoy', view: null, sub: null, preview: null, showList: false, editSet: null, openWeek: null,
   progressKey: null, dialog: null, toast: null, match: null, calMonth: 0, profiles: !activeProfile() };
 const mem = { restBuzzed: {}, gtIdx: null, gtBeep: {} };
@@ -53,7 +60,7 @@ const P = {
 const ic = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
 
 const KIND = { L: 'piernas', X: 'tren superior', J: 'velocidad y sprints', V: 'carrera aeróbica', S: 'cuerpo completo', T: 'tests',
-  A: 'cuerpo completo A', B: 'cuerpo completo B' };
+  A: 'cuerpo completo A', B: 'cuerpo completo B', MA: 'la sesión A', MB: 'la sesión B' };
 const SPORT = { futbol: 'Fútbol', padel: 'Pádel' };
 
 function buzz(pattern) {
@@ -90,6 +97,7 @@ function stepDesc(s) {
     case 'sprint': return `${s.series > 1 ? s.series + ' series × ' : ''}${s.reps} × ${s.distance} al ${s.intensity} · recuperación ${s.recoveryText}`;
     case 'intervals': return s.desc;
     case 'circuit': return `${s.rounds} vueltas · ${s.work} s trabajo / ${s.rest} s descanso · ${s.stations.length} estaciones`;
+    case 'measure': return 'Prueba: apunta tu resultado';
   }
   return '';
 }
@@ -139,6 +147,7 @@ function logOf(i) {
       : ['strength', 'bodyweight', 'dominadas'].includes(s.type) ? { sets: [] }
       : s.type === 'sprint' ? { times: [] }
       : s.type === 'circuit' ? { rpe: [] }
+      : s.type === 'measure' ? { values: {} }
       : {};
   }
   return c.logs[i];
@@ -435,6 +444,36 @@ R.sprint = (s, i, lg) => {
   };
 };
 
+// Pruebas del plan salud: un número por campo, con cronómetro de ayuda
+R.measure = (s, i, lg) => {
+  const c = cur();
+  const vals = lg.values || {};
+  const mt = c.mt && c.mt.step === i ? c.mt : null;
+  const elapsed = mt ? (Date.now() - mt.startedAt) / 1000 : 0;
+  let timer = '';
+  if (s.timer === 'down') {
+    const rem = mt ? Math.max(0, s.sec - elapsed) : s.sec;
+    timer = `<div class="card" style="text-align:center;padding:20px 14px"><div class="muted">${mt ? '¡Vamos! Cuenta cada vez que te levantas' : 'Cuando estés lista, pulsa Empezar'}</div>
+      <div class="clock" style="margin-top:6px"><span data-mt>${Math.ceil(rem)}</span><span style="font-size:20px;color:var(--muted)"> s</span></div>
+      ${mt ? `<button class="link" data-a="mCancel">${ic('x')} Cancelar</button>` : `<button class="btn" data-a="mStart" data-i="${i}" data-f="${s.fields[0].k}">${ic('play')} Empezar ${s.sec} s</button>`}</div>`;
+  } else if (mt) {
+    timer = `<div class="card acc-border" style="text-align:center;padding:20px 14px"><div class="muted">${esc(s.fields.find((f) => f.k === mt.field)?.label || '')}</div>
+      <div class="clock" style="margin-top:6px"><span data-mt>${Math.floor(elapsed)}</span><span style="font-size:20px;color:var(--muted)"> s</span></div>
+      <button class="btn" data-a="mStop" style="margin-top:10px">Parar</button></div>`;
+  }
+  const rows = s.fields.map((f) => `<div class="li"><div class="grow"><div>${esc(f.label)}</div>
+      ${s.timer === 'up' && !lg.done && !mt ? `<button class="link" data-a="mStart" data-i="${i}" data-f="${f.k}" style="padding:2px 0">${ic('clock')} Cronometrar</button>` : ''}</div>
+      <div class="stp" style="width:132px;height:42px"><button data-a="mStp" data-i="${i}" data-f="${f.k}" data-d="-1" style="height:42px" aria-label="Menos">${ic('minus')}</button>
+      <input data-input="measure" data-i="${i}" data-f="${f.k}" inputmode="numeric" value="${vals[f.k] ?? ''}" aria-label="${esc(f.label)}">
+      <button data-a="mStp" data-i="${i}" data-f="${f.k}" data-d="1" style="height:42px" aria-label="Más">${ic('plus')}</button></div></div>`).join('');
+  return {
+    chips: ['Prueba', 'Para ver tu progreso'],
+    body: `${noteCard(s)}${timer}<div class="list">${rows}</div>
+      ${lg.done ? `<div class="card row"><span>Resultado guardado</span><span class="acc">${ic('check')}</span></div><button class="link" data-a="mRedo" data-i="${i}">${ic('undo')} Cambiar resultado</button>` : ''}`,
+    primary: lg.done || mt ? null : `<button class="btn" data-a="mSave" data-i="${i}">Guardar resultado</button>`,
+  };
+};
+
 function rpeRow(i, value, round, label) {
   return `<div><div class="muted" style="margin-bottom:6px">${label}</div><div class="rpe">${Array.from({ length: 10 }, (_, k) =>
     `<button class="${value === k + 1 ? 'on' : ''}" data-a="rpe" data-i="${i}" data-v="${k + 1}" ${round !== null ? `data-r="${round}"` : ''}>${k + 1}</button>`).join('')}</div></div>`;
@@ -513,7 +552,7 @@ R.circuit = (s, i, lg) => {
 function sectionLabel(i) {
   const c = cur(), n = c.steps.length;
   const s = c.steps[i];
-  if (s.type === 'checklist') return i === 0 ? 'Calentamiento' : 'Vuelta a la calma';
+  if (s.type === 'checklist') return s.title;
   return `Parte principal · ${i} de ${n - 2}`;
 }
 
@@ -599,6 +638,9 @@ function buildRecord() {
       entries.push({ type: 'circuit', rpe: lg.rpe || [] });
     } else if ((s.type === 'hold' || s.type === 'power') && lg.done) {
       entries.push({ type: s.type, name: s.name, done: lg.done });
+    } else if (s.type === 'measure' && lg.done) {
+      tests = tests || {};
+      s.fields.forEach((f) => { if (lg.values?.[f.k] !== undefined) tests[f.k] = lg.values[f.k]; });
     }
   });
   return { key: c.key, code: c.code, week: c.week, date: today(), title: c.title, startedAt: c.startedAt, finishedAt: Date.now(),
@@ -657,7 +699,7 @@ function summaryView() {
       <div class="card" style="padding:12px 4px"><div class="h2">${mins >= 60 ? Math.floor(mins / 60) + ' h ' + String(mins % 60).padStart(2, '0') : mins + ' min'}</div><div class="muted small">Duración</div></div>
       <div class="card" style="padding:12px 4px"><div class="h2">${sets}</div><div class="muted small">Series</div></div>
       <div class="card" style="padding:12px 4px"><div class="h2">${Math.round(kg).toLocaleString('es-ES')}</div><div class="muted small">Kg totales</div></div></div>
-    ${rec.tests ? `<div class="card"><div class="muted">Tests guardados</div><div style="margin-top:4px">${testLine(rec.tests)}</div></div>` : ''}
+    ${rec.tests ? `<div class="card"><div class="muted">${sal() ? 'Pruebas guardadas' : 'Tests guardados'}</div><div style="margin-top:4px">${testLine(rec.tests)}</div></div>` : ''}
     ${rows ? `<div class="sec">${hasStrength ? 'Resultados y próxima sesión' : 'Resultados'}</div><div class="list">${rows}</div>` : ''}
     <div class="sec">Notas</div>
     <textarea data-input="note" placeholder="Molestias, sensaciones, lo que quieras recordar">${esc(c.note || '')}</textarea>
@@ -668,6 +710,9 @@ function summaryView() {
 
 function testLine(t) {
   const out = [];
+  if (t.chair !== undefined) out.push(`Silla: ${t.chair} veces`);
+  if (t.plank !== undefined) out.push(`Plancha: ${t.plank} s`);
+  if (t.balR !== undefined || t.balL !== undefined) out.push(`Equilibrio: ${t.balR ?? '—'} s / ${t.balL ?? '—'} s`);
   if (t.sprint30) out.push(`Sprint 30 m: ${secf(t.sprint30)} s`);
   if (t.agility) out.push(`5-10-5: ${secf(t.agility)} s`);
   if (t.rsaDrop !== undefined && t.rsaDrop !== null) out.push(`Caída 6 × 30 m: ${pct(t.rsaDrop)}`);
@@ -688,7 +733,7 @@ function placeSeg(item) {
   if (item.place) return '';
   const k = isRun(item.code) ? 'run' : 'str';
   const cur0 = placeFor(state, item);
-  return `<div class="seg" style="width:100%;margin-top:12px">${PLACES[k].map(([v, l]) =>
+  return `<div class="seg" style="width:100%;margin-top:12px">${(sal() ? PLACES_SALUD : PLACES[k]).map(([v, l]) =>
     `<button style="flex:1;padding:7px 4px" class="${cur0 === v ? 'on' : ''}" data-a="place" data-k="${k}" data-v="${v}">${l}</button>`).join('')}</div>`;
 }
 
@@ -697,7 +742,7 @@ function sessionCard(item, label, def) {
   return `<div class="card pad">
     <div class="tag">${esc(label)}</div>
     <div class="h2" style="margin:6px 0 10px">${esc(def.title)}</div>
-    <div class="chips"><span class="chip">${def.minutes} min</span><span class="chip">${steps} ejercicios o bloques</span>${def.deload ? '<span class="chip acc">Descarga</span>' : ''}${def.re ? '<span class="chip acc">Reenganche</span>' : ''}</div>
+    <div class="chips"><span class="chip">${def.minutes} min</span><span class="chip">${steps} ejercicios o bloques</span>${def.tests ? '<span class="chip acc">Pruebas</span>' : ''}${def.deload ? `<span class="chip acc">${sal() ? 'Semana suave' : 'Descarga'}</span>` : ''}${def.re ? '<span class="chip acc">Reenganche</span>' : ''}</div>
     ${placeSeg(item)}
     <div class="btns" style="margin-top:14px">
       <button class="btn" data-a="start" ${itemAttrs(item)}>${ic('play')} Empezar</button>
@@ -715,9 +760,10 @@ function registro() {
   const days = new Date(m0.getFullYear(), m0.getMonth() + 1, 0).getDate();
   const lead = (m0.getDay() + 6) % 7;
   const trained = new Set(trainingDates(state));
-  const played = new Set((state.matches || []).map((x) => x.date));
+  const played = new Set([...(state.matches || []), ...(state.walks || [])].map((x) => x.date));
   const ws = weekStart(t);
   const weekCount = state.sessions.filter((x) => x.date >= ws && x.date <= t).length;
+  const tg = target();
   const prefix = fmtDate(m0).slice(0, 7);
   const monthDays = [...trained].filter((d) => d.startsWith(prefix)).length;
   const cells = ['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((d) => `<div class="h">${d}</div>`);
@@ -730,7 +776,7 @@ function registro() {
   const streak = weekStreak(state, t);
   return `<div class="sec">Registro</div>
     <div class="stats3">
-      <div class="card" style="padding:12px 4px"><div class="h2">${weekCount}<span class="muted">/${TARGET}</span></div><div class="muted small">Esta semana</div></div>
+      <div class="card" style="padding:12px 4px"><div class="h2">${weekCount}<span class="muted">/${tg}</span></div><div class="muted small">Esta semana</div></div>
       <div class="card" style="padding:12px 4px"><div class="h2">${streak}</div><div class="muted small">${streak === 1 ? 'Semana' : 'Semanas'} seguidas</div></div>
       <div class="card" style="padding:12px 4px"><div class="h2">${monthDays}</div><div class="muted small">Días este mes</div></div></div>
     <div class="card pad">
@@ -740,7 +786,7 @@ function registro() {
         <button data-a="cal" data-d="1" aria-label="Mes siguiente" ${ui.calMonth >= 0 ? 'disabled style="opacity:.25"' : ''}>${ic('right')}</button></div>
       <div class="cal">${cells.join('')}</div>
       <div class="row muted small" style="justify-content:flex-start;gap:16px;margin-top:10px">
-        <span><span class="lg tr"></span> Entreno</span><span><span class="lg mt"></span> Partido</span></div></div>
+        <span><span class="lg tr"></span> Entreno</span><span><span class="lg mt"></span> ${sal() ? 'Paseo' : 'Partido'}</span></div></div>
     <div class="muted small">Un día sin sesión guardada cuenta como día sin entrenar.</div>`;
 }
 
@@ -780,6 +826,7 @@ function backupBanner() {
 }
 
 function hoyView() {
+  if (sal()) return hoySalud();
   const tp = todayPlan(state);
   const t = today();
   const parts = [];
@@ -831,18 +878,128 @@ function hoyView() {
   return `<div class="screen">${parts.join('')}</div>`;
 }
 
+// ---------- Hoy en el plan salud (Mari) ----------
+const fmtSteps = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+
+function walkCard(tp, label) {
+  return `<div class="card pad">
+    <div class="tag">${esc(label)}</div>
+    <div class="h2" style="margin:6px 0 4px">Caminar · mínimo ${fmtSteps(tp.steps)} pasos</div>
+    <div class="muted small">A buen ritmo: que respires algo más rápido pero puedas hablar. Mira los pasos en el móvil o el reloj.</div>
+    ${tp.walkedToday
+      ? `<div class="row" style="margin-top:14px"><span class="acc" style="display:flex;gap:6px;align-items:center">${ic('check')} Hecho hoy</span><button class="link" data-a="walkUndo" style="padding:0;color:var(--muted)">Deshacer</button></div>`
+      : `<button class="btn" data-a="walkDone" style="margin-top:14px">${ic('check')} Ya he caminado hoy</button>`}
+  </div>`;
+}
+
+function hoySalud() {
+  const tp = sTodayPlan(state);
+  const t = today();
+  const it = tp.item;
+  const def = sessionFor(state, it);
+  const parts = [];
+  if (state.current) {
+    parts.push(`<button class="banner" data-a="resume" style="border-color:var(--acc)"><span class="acc">${ic('play')}</span>
+      <span class="grow"><b style="font-weight:600;color:var(--text)">Sesión en curso</b><br>${esc(state.current.title)}</span>${ic('right')}</button>`);
+  }
+  const titles = { train: `Hoy toca ${KIND[it.code]}`, rest: 'Hoy toca caminar', complete: 'Semana completada', done: 'Sesión de hoy hecha' };
+  parts.push(`<div class="head"><div class="grow"><div class="muted">${niceDate(t)}</div><div class="title">${titles[tp.status]}</div>
+    <div class="muted" style="margin-top:4px">${phaseLine(tp.info, tp.fl)}</div></div>${avatarBtn()}</div>
+    <div class="bar"><div style="width:${Math.max(3, ((tp.fl.rw ? 0 : tp.info.cw) / 12) * 100)}%"></div></div>`);
+  const notes = [];
+  if (tp.fl.rw) notes.push(`Vuelves tras un parón largo: 2 semanas más suaves para volver a coger el ritmo. Después sigues en la semana ${sWeekInfo(tp.fl.retTarget).cw}.`);
+  if (tp.re && tp.status !== 'done') notes.push(`Llevas ${tp.off} días sin entrenar: hoy toca una sesión más suave, con menos series y algo menos de peso.`);
+  if (it.tests && tp.status === 'train') notes.push('Hoy, además, haces unas pruebas cortas para ver cómo estás. Las repetirás al final del plan y verás cuánto has mejorado.');
+  if (tp.rest) notes.push(tp.rest);
+  notes.forEach((n) => parts.push(`<div class="banner" style="cursor:default">${ic('bulb')}<span class="grow">${esc(n)}</span></div>`));
+  const nextRow = (label) => `<button class="card row" style="width:100%;text-align:left" data-a="preview" ${itemAttrs(it)}>
+      <div><div class="muted">${label}</div><div style="font-weight:600;margin-top:2px">${esc(def.title)}</div></div>${ic('right')}</button>`;
+  if (state.current) { /* la sesión en curso ya sale arriba */ }
+  else if (tp.status === 'train') parts.push(sessionCard(it, `Hoy · ${def.title}`, def));
+  else if (tp.status === 'rest') { parts.push(walkCard(tp, 'Hoy')); parts.push(nextRow('Próxima sesión de fuerza, mañana')); }
+  else if (tp.status === 'complete') {
+    parts.push(`<div class="card"><div class="muted">Has hecho tus ${TARGET_SALUD} sesiones de esta semana</div><div style="margin-top:2px">¡Muy bien! Hasta el lunes, a caminar y descansar.</div></div>`);
+    parts.push(walkCard(tp, 'Hoy'));
+  }
+  if (tp.status === 'done') {
+    tp.doneToday.forEach((r) => parts.push(`<div class="card row"><div><div class="muted">Completada</div><div style="margin-top:2px">${esc(r.title)}</div></div><span class="acc">${ic('check')}</span></div>`));
+    if (!state.current) parts.push(nextRow('Próxima sesión, pasado mañana'));
+  }
+  parts.push(registro(), backupBanner());
+  return `<div class="screen">${parts.join('')}</div>`;
+}
+
+// ---------- Plan salud (Mari) ----------
+function planSalud() {
+  const fl = sFlow(state);
+  const w = fl.rw ? fl.retTarget : fl.pw;
+  const info = sWeekInfo(w);
+  const first = (info.cycle - 1) * 12;
+  const weeks = Array.from({ length: 12 }, (_, k) => first + k);
+  const open = ui.openWeek ?? w;
+  const segs = [[0, 2, 'Aprender', 3], [3, 3, 'Suave', 1], [4, 6, 'Progresar', 3], [7, 7, 'Suave', 1], [8, 10, 'Más fuerte', 3], [11, 11, 'Suave', 1]];
+  const bar = segs.map(([a, b, , f]) => {
+    const col = w > first + b ? 'var(--acc)' : w >= first + a ? 'rgba(224,144,95,.5)' : '#2C2826';
+    return `<div style="flex:${f};background:${col}"></div>`;
+  }).join('');
+  const labels = segs.map(([, , l, f]) => `<span style="flex:${f};text-align:center">${l}</span>`).join('');
+  const t = today();
+  const recs = state.sessions.filter((r) => r.code === 'MA' || r.code === 'MB');
+  const row = (k, c, label, done) => {
+    const it = { key: `${t}-${c}`, code: c, week: k, date: t, re: false, rw: 0 };
+    const def = sessionFor(state, it);
+    return `<button class="li" style="padding:10px 0" data-a="preview" ${itemAttrs(it)}>
+      <div class="grow"><div>${esc(def.title)}</div><div class="muted small">${label}</div></div>${done ? `<span class="acc">${ic('check')}</span>` : ic('right')}</button>`;
+  };
+  const list = weeks.map((k) => {
+    const wi = sWeekInfo(k);
+    const isCur = k === w && !fl.rw;
+    const mine = recs.filter((r) => r.week === k && !r.rw);
+    const done = mine.length;
+    const head = `<button class="row" style="width:100%;text-align:left;padding:2px 0" data-a="week" data-w="${k}">
+      <span style="${isCur ? 'font-weight:600' : ''}">Semana ${wi.cw} · ${wi.label.toLowerCase()}</span>
+      <span class="${isCur ? 'acc' : 'muted'} small">${isCur ? 'Actual' : done ? `${done} hecha${done > 1 ? 's' : ''}` : ''}</span></button>`;
+    if (k !== open) return `<div class="card" style="padding:11px 14px${k < w ? ';opacity:.7' : ''}">${head}</div>`;
+    const rows = row(k, 'MA', 'Se alterna con la B', mine.some((r) => r.code === 'MA')) + row(k, 'MB', 'Se alterna con la A', mine.some((r) => r.code === 'MB'));
+    return `<div class="card ${isCur ? 'acc-border' : ''}" style="padding:11px 14px">${head}<div style="margin-top:6px">${rows}
+      <div class="muted small" style="margin-top:10px">${sIsTestWeek(k) ? 'En la primera sesión de esta semana haces también las pruebas. ' : ''}Los días sin fuerza: caminar, mínimo ${fmtSteps(stepsGoal(k))} pasos.</div></div></div>`;
+  }).join('');
+  return `<div class="screen">
+    <div class="title">Plan</div>
+    ${fl.rw ? `<div class="banner">${ic('bulb')}<span class="grow">Vuelta tras parón: semana ${fl.rw} de 2. Después sigues en la semana ${sWeekInfo(fl.retTarget).cw}.</span></div>` : ''}
+    <div class="muted small">No hay días fijos: ${TARGET_SALUD} sesiones de fuerza por semana, alternando la A y la B, y nunca dos días seguidos. El plan avanza una semana por cada semana en la que entrenes al menos 2 días.</div>
+    <div class="phasebar">${bar}</div>
+    <div class="row muted" style="font-size:10px;gap:3px">${labels}</div>
+    ${list}
+    <div class="muted small">Al acabar la semana 12, el plan vuelve a empezar con tus pesos nuevos.</div>
+  </div>`;
+}
+
+function saludTests(tests) {
+  if (!tests.length) return '<div class="muted small">Las pruebas llegan en la semana 1 y en la 12 del plan, dentro de la primera sesión de la semana.</div>';
+  const a = tests[0], b = tests[tests.length - 1];
+  const row = (label, k, unit) => {
+    const va = a[k], vb = b[k];
+    if (va === undefined || va === null) return '';
+    const txt = tests.length > 1 && vb !== undefined && vb !== null ? `${va}${unit} → <span class="acc">${vb}${unit}</span>` : `${va}${unit}`;
+    return `<div class="li"><span>${label}</span><span class="muted">${txt}</span></div>`;
+  };
+  return `<div class="list">${row('Levantarse de la silla (30 s)', 'chair', ' veces')}${row('Plancha', 'plank', ' s')}${row('Equilibrio · pierna derecha', 'balR', ' s')}${row('Equilibrio · pierna izquierda', 'balL', ' s')}</div>
+    <div class="muted small">${tests.length} prueba${tests.length > 1 ? 's' : ''} · última el ${niceDate(b.date, false)}</div>`;
+}
+
 // ---------- Vista previa de una sesión ----------
 function previewView() {
   const it = ui.preview;
   const def = sessionFor(state, it);
   const steps = prepSteps(def.steps);
-  const info = weekInfo(it.week);
-  const fl = flow(state);
-  const canStart = !isDone(state, it.key) && !state.current && it.week === fl.pw && (it.code.startsWith('E') ? state.exam.active : !state.exam.active && fl.rw === (it.rw || 0));
+  const info = wInfo(it.week);
+  const fl = curFlow();
+  const canStart = !isDone(state, it.key) && !state.current && it.week === fl.pw && (it.code.startsWith('E') ? state.exam.active : (sal() || !state.exam.active) && fl.rw === (it.rw || 0));
   return `<div class="screen">
     <div class="top"><button data-a="back" aria-label="Volver">${ic('left')}</button><span>${esc(def.exam ? 'Modo exámenes' : it.rw ? phaseLine(info, { rw: it.rw }) : phaseLine(info))}</span><span style="width:20px"></span></div>
     <div><div class="muted">${esc(def.subtitle || '')}</div><div class="title">${esc(def.title)}</div>
-      <div class="chips" style="margin-top:10px"><span class="chip">${def.minutes} min</span>${def.deload ? '<span class="chip acc">Descarga</span>' : ''}${def.re ? '<span class="chip acc">Reenganche</span>' : ''}</div>
+      <div class="chips" style="margin-top:10px"><span class="chip">${def.minutes} min</span>${def.tests ? '<span class="chip acc">Pruebas</span>' : ''}${def.deload ? `<span class="chip acc">${sal() ? 'Semana suave' : 'Descarga'}</span>` : ''}${def.re ? '<span class="chip acc">Reenganche</span>' : ''}</div>
       ${state.current ? '' : placeSeg(it)}</div>
     <div class="list">${steps.map((s) => `<div class="li"><div class="grow">
       <div>${esc(s.type === 'checklist' ? s.title : stepName(s))}</div>
@@ -863,6 +1020,7 @@ function shortPhase(wi) {
 }
 
 function planView() {
+  if (sal()) return planSalud();
   const fl = flow(state);
   const w = fl.rw ? fl.retTarget : fl.pw;
   const info = weekInfo(Math.max(0, w));
@@ -935,7 +1093,7 @@ function chartSvg(points) {
 }
 
 function progresoView() {
-  const keys = Object.keys(EX).filter((k) => !EX[k].bodyweight && history(state, k).some((e) => e.sets.some((x) => x.kg > 0)));
+  const keys = Object.keys(EX).filter((k) => ofPlan(k) && !EX[k].bodyweight && history(state, k).some((e) => e.sets.some((x) => x.kg > 0)));
   const tests = testResults(state);
   let body = '';
   if (!keys.length) {
@@ -958,7 +1116,8 @@ function progresoView() {
         <div class="muted small">${e.sets.map((x) => `${x.reps}×${kgf(x.kg)}`).join(' · ')}</div></div></div>`).join('')}</div>`;
   }
   let testsHtml;
-  if (!tests.length) testsHtml = '<div class="muted small">Los tests llegan en la semana 2 y en la 12 del plan, en lugar de la sesión de pista.</div>';
+  if (sal()) testsHtml = saludTests(tests);
+  else if (!tests.length) testsHtml = '<div class="muted small">Los tests llegan en la semana 2 y en la 12 del plan, en lugar de la sesión de pista.</div>';
   else {
     const a = tests[0], b = tests[tests.length - 1];
     const row = (label, f, unit) => {
@@ -970,7 +1129,7 @@ function progresoView() {
     testsHtml = `<div class="list">${row('Sprint 30 m', (t) => t.sprint30, (v) => secf(v) + ' s')}${row('5-10-5', (t) => t.agility, (v) => secf(v) + ' s')}${row('Caída en 6 × 30 m', (t) => t.rsaDrop, (v) => pct(v))}</div>
       <div class="muted small">${tests.length} test${tests.length > 1 ? 's' : ''} · último el ${niceDate(b.date, false)}</div>`;
   }
-  return `<div class="screen"><div class="title">Progreso</div>${body}<div class="sec">Tests</div>${testsHtml}
+  return `<div class="screen"><div class="title">Progreso</div>${body}<div class="sec">${sal() ? 'Pruebas' : 'Tests'}</div>${testsHtml}
     <div class="muted small" style="margin-top:6px">${state.sessions.length} sesiones completadas</div></div>`;
 }
 
@@ -979,7 +1138,7 @@ function ajustesView() {
   if (ui.sub === 'inc') return incView();
   if (ui.sub === 'subs') return subsView();
   const s = state.settings;
-  const fl = flow(state);
+  const fl = curFlow();
   const sw = (on, a) => `<button class="sw ${on ? 'on' : ''}" data-a="${a}" aria-pressed="${on}" aria-label="Cambiar"></button>`;
   const exp = state.lastExport ? `Última: ${niceDate(fmtDate(new Date(state.lastExport)), false)}` : 'Nunca';
   const pr = activeProfile();
@@ -990,17 +1149,18 @@ function ajustesView() {
     </div>
     <div class="sec">Plan</div>
     <div class="list">
-      <div class="li"><div class="grow"><div>Semana del plan</div><div class="muted small">${esc(phaseLine(weekInfo(fl.pw), fl))}. Cámbiala solo si no cuadra</div></div>
+      <div class="li"><div class="grow"><div>Semana del plan</div><div class="muted small">${esc(phaseLine(wInfo(fl.pw), fl))}. Cámbiala solo si no cuadra</div></div>
         <div class="stp" style="width:118px;height:42px"><button data-a="pw" data-d="-1" style="height:42px" aria-label="Semana anterior">${ic('minus')}</button>
-        <span style="flex:1;text-align:center;font-weight:600">${weekInfo(fl.pw).cw}</span>
+        <span style="flex:1;text-align:center;font-weight:600">${wInfo(fl.pw).cw}</span>
         <button data-a="pw" data-d="1" style="height:42px" aria-label="Semana siguiente">${ic('plus')}</button></div></div>
-      <div class="li"><div class="grow"><div>Objetivo semanal</div><div class="muted small">${TARGET} sesiones. Con las ${TARGET} hechas, la app te ofrece una 5.ª opcional</div></div></div>
-      <div class="li"><div class="grow"><div>Modo exámenes</div><div class="muted small">${state.exam.active ? 'Activo desde el ' + niceDate(state.exam.since, false) : 'Pone el plan en pausa'}</div></div>${sw(state.exam.active, 'exam')}</div>
+      ${sal() ? `<div class="li"><div class="grow"><div>Objetivo semanal</div><div class="muted small">${TARGET_SALUD} sesiones de fuerza. Los demás días, caminar</div></div></div>`
+    : `<div class="li"><div class="grow"><div>Objetivo semanal</div><div class="muted small">${TARGET} sesiones. Con las ${TARGET} hechas, la app te ofrece una 5.ª opcional</div></div></div>
+      <div class="li"><div class="grow"><div>Modo exámenes</div><div class="muted small">${state.exam.active ? 'Activo desde el ' + niceDate(state.exam.since, false) : 'Pone el plan en pausa'}</div></div>${sw(state.exam.active, 'exam')}</div>`}
     </div>
     <div class="sec">Ejercicios</div>
     <div class="list">
       <button class="li" data-a="sub" data-v="inc"><span>Incrementos de peso</span>${ic('right')}</button>
-      <button class="li" data-a="sub" data-v="subs"><div class="grow"><div>Sustituciones</div><div class="muted small">Curl nórdico ↔ curl femoral</div></div>${ic('right')}</button>
+      ${sal() ? '' : `<button class="li" data-a="sub" data-v="subs"><div class="grow"><div>Sustituciones</div><div class="muted small">Curl nórdico ↔ curl femoral</div></div>${ic('right')}</button>`}
     </div>
     <div class="sec">Durante el entrenamiento</div>
     <div class="list">
@@ -1020,12 +1180,12 @@ function ajustesView() {
 
 const INC_OPTS = [1, 1.25, 2, 2.5, 4, 5, 7.5, 10];
 function incView() {
-  const keys = Object.keys(EX).filter((k) => !EX[k].bodyweight);
+  const keys = Object.keys(EX).filter((k) => ofPlan(k) && !EX[k].bodyweight);
   return `<div class="screen">
     <div class="top"><button data-a="subBack" aria-label="Volver">${ic('left')}</button><span>Ajustes</span><span style="width:20px"></span></div>
     <div class="title">Incrementos de peso</div>
     <div class="muted small">Cuánto sube o baja la app el peso de cada ejercicio. Por defecto: barra 2,5 kg (necesita discos de 1,25), mancuernas 2 kg y máquinas 5 kg.</div>
-    <div class="list">${keys.map((k) => `<div class="li"><div class="grow"><div>${esc(EX[k].name)}</div><div class="muted small">${EQUIP[EX[k].equip].label}</div></div>
+    <div class="list">${keys.map((k) => `<div class="li"><div class="grow"><div>${esc(EX[k].name)}</div><div class="muted small">${EQUIP[EX[k].equip].label}${EX[k].inc ? ` · por defecto ${kgf(EX[k].inc)} kg` : ''}</div></div>
       <div class="stp" style="width:132px;height:42px"><button data-a="inc" data-k="${k}" data-d="-1" style="height:42px">${ic('minus')}</button>
       <span style="flex:1;text-align:center;font-weight:600">${kgf(incrementFor(state, k))}</span>
       <button data-a="inc" data-k="${k}" data-d="1" style="height:42px">${ic('plus')}</button></div></div>`).join('')}</div>
@@ -1068,17 +1228,6 @@ function profilesView() {
   </div>`;
 }
 
-// Perfil cuyo plan aún no está en la app
-function soonView() {
-  const pr = activeProfile();
-  return `<div class="screen profiles">
-    <img src="icons/kleos.svg" alt="" class="logo">
-    <div style="text-align:center"><div class="title">Hola, ${esc(pr.name)}</div>
-      <div class="muted" style="margin-top:8px">Tu plan de entrenamiento está casi listo. En cuanto esté, aparecerá aquí.</div></div>
-    <button class="ghost" data-a="profOpen">Cambiar de perfil</button>
-  </div>`;
-}
-
 // Abre un perfil: se cargan sus datos y la app vuelve a Hoy
 function openProfile(p) {
   activeId = p.id; setLastProfile(p.id);
@@ -1108,7 +1257,6 @@ function render() {
   const root = document.getElementById('app');
   let html;
   if (ui.profiles || !activeProfile()) html = profilesView();
-  else if (activeProfile().plan !== 'kleos') html = soonView();
   else if (ui.view === 'session' && state.current) html = sessionView();
   else if (ui.view === 'summary' && state.current) html = summaryView();
   else if (ui.view === 'preview' && ui.preview) html = previewView() + navBar();
@@ -1129,11 +1277,11 @@ function render() {
 
 // ---------- Acciones ----------
 function itemFrom(d) {
-  return { key: d.key, code: d.code, week: Number(d.week), date: d.date, short: d.short === '1', re: d.re === '1', rw: Number(d.rw || 0) };
+  return { key: d.key, code: d.code, week: Number(d.week), date: d.date, short: d.short === '1', re: d.re === '1', rw: Number(d.rw || 0), tests: d.tests === '1' };
 }
 // Atributos de un botón que abre o empieza una sesión
 function itemAttrs(it) {
-  return `data-key="${it.key}" data-code="${it.code}" data-week="${it.week}" data-date="${it.date}" data-short="${it.short ? 1 : 0}" data-re="${it.re ? 1 : 0}" data-rw="${it.rw || 0}"`;
+  return `data-key="${it.key}" data-code="${it.code}" data-week="${it.week}" data-date="${it.date}" data-short="${it.short ? 1 : 0}" data-re="${it.re ? 1 : 0}" data-rw="${it.rw || 0}" data-tests="${it.tests ? 1 : 0}"`;
 }
 
 function askExit() {
@@ -1236,7 +1384,7 @@ const A = {
     commit();
   },
   pw: (d) => {
-    const cur0 = planWeek(state);
+    const cur0 = sal() ? sFlow(state).pw : planWeek(state);
     if (cur0 + Number(d.d) < 0) return;
     state.flow.week += Number(d.d); commit();
   },
@@ -1285,6 +1433,18 @@ const A = {
   profOpen: () => { ui.profiles = true; pushNav(); render(); window.scrollTo(0, 0); },
   profClose: () => { ui.profiles = false; render(); },
   profPick: (d) => { const p = PROFILES.find((x) => x.id === d.id); if (p) openProfile(p); },
+  walkDone: () => { const t = today(); if (!state.walks.some((x) => x.date === t)) state.walks.push({ date: t }); commit(); toast('Paseo apuntado'); },
+  walkUndo: () => { const t = today(); state.walks = state.walks.filter((x) => x.date !== t); commit(); },
+  mStart: (d) => { const i = Number(d.i), s = cur().steps[i]; cur().rest = null; cur().mt = { step: i, field: d.f, startedAt: Date.now() }; buzz(120); commit(); },
+  mCancel: () => { cur().mt = null; commit(); },
+  mStop: () => stopMeasure(),
+  mStp: (d) => { const lg = logOf(Number(d.i)); lg.values = { ...lg.values, [d.f]: Math.max(0, (lg.values?.[d.f] || 0) + Number(d.d)) }; commit(); },
+  mSave: (d) => {
+    const i = Number(d.i), lg = logOf(i), s = cur().steps[i];
+    if (!s.fields.some((f) => lg.values?.[f.k] > 0)) { toast('Apunta tu resultado'); return; }
+    lg.done = true; commit();
+  },
+  mRedo: (d) => { logOf(Number(d.i)).done = false; commit(); },
   export: () => doExport(true),
   download: () => doExport(false),
   import: () => document.getElementById('imp')?.click(),
@@ -1381,6 +1541,7 @@ document.addEventListener('change', (e) => {
     lg.draft = dr; commit();
   } else if (f === 'note') { cur().note = el.value; save(state); }
   else if (f === 'progressKey') { ui.progressKey = el.value; render(); }
+  else if (f === 'measure') { const lg = logOf(Number(el.dataset.i)); lg.values = { ...lg.values, [el.dataset.f]: Math.max(0, Math.round(num(el.value))) }; commit(); }
   else if (f === 'matchMin' && ui.match) { ui.match.minutes = Math.max(15, Math.min(240, Math.round(num(el.value)) || 90)); render(); }
 });
 
@@ -1390,10 +1551,31 @@ document.addEventListener('input', (e) => {
 document.addEventListener('focusin', (e) => { if (e.target.matches?.('.stp input')) setTimeout(() => e.target.select(), 0); });
 
 // ---------- Temporizadores ----------
+// Para el cronómetro de una prueba y apunta los segundos
+function stopMeasure() {
+  const c = cur();
+  if (!c?.mt) return;
+  const s = c.steps[c.mt.step], lg = logOf(c.mt.step);
+  const sec = Math.floor((Date.now() - c.mt.startedAt) / 1000);
+  if (s.timer === 'up') lg.values = { ...lg.values, [c.mt.field]: Math.min(s.max || 9999, sec) };
+  c.mt = null; buzz([300, 100, 300]); commit();
+}
+
 function tick() {
   const c = state.current;
   if (!c) return;
   const now = Date.now();
+  if (c.mt) {
+    const s = c.steps[c.mt.step], el = (now - c.mt.startedAt) / 1000;
+    const span = $('[data-mt]');
+    if (s.timer === 'down') {
+      if (span) span.textContent = Math.max(0, Math.ceil(s.sec - el));
+      if (el >= s.sec) { c.mt = null; buzz([400, 150, 400]); commit(); toast('¡Tiempo! Apunta cuántas veces te has levantado'); }
+    } else {
+      if (span) span.textContent = Math.floor(el);
+      if (s.max && el >= s.max) stopMeasure();
+    }
+  }
   if (c.rest) {
     const rem = (c.rest.endsAt - now) / 1000;
     const el = $('[data-rest]'); if (el) el.textContent = clock(rem);

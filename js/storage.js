@@ -29,6 +29,7 @@ export function defaults() {
     frozenWeeks: 0,
     sessions: [],
     matches: [], // partidos: {date, sport: 'futbol' | 'padel', minutes}
+    walks: [], // plan salud: días que ha salido a caminar {date}
     flow: null, // posición en el plan: {since: lunes desde el que se cuenta, week: semana del plan en ese lunes}
     current: null,
     lastExport: null,
@@ -43,6 +44,7 @@ function merge(base, data) {
 // Se empieza desde la semana en la que te tenía el calendario antiguo (sin retroceder) y no se borra nada.
 function migrate(st) {
   if (!Array.isArray(st.matches)) st.matches = [];
+  if (!Array.isArray(st.walks)) st.walks = [];
   if (!st.flow) {
     const t = today();
     const w = st.exam?.active && st.exam.frozenWeek !== null && st.exam.frozenWeek !== undefined
@@ -78,7 +80,10 @@ export function useProfile(p) {
     st.settings.startDate = today();
     save(migrate(st));
   }
-  return load();
+  const st = load();
+  // Plan salud: entrena en casa con mancuernas, así que esa es la opción por defecto
+  if (p.plan === 'salud' && !st.sessions.length && st.settings.placeStrength === 'gym') { st.settings.placeStrength = 'db'; save(st); }
+  return st;
 }
 
 // Datos de un perfil sin activarlo (para la pantalla de perfiles)

@@ -1,4 +1,5 @@
 // Plan de entrenamiento: ejercicios, sesiones por fase y semana, descargas, tests y modo exámenes.
+import { EX_SALUD } from './salud.js';
 
 export const EQUIP = {
   barra: { label: 'Barra', inc: 2.5 },
@@ -49,6 +50,8 @@ export const EX = {
   remoMochila: { name: 'Remo a una mano con mochila', bodyweight: true, side: 'por lado' },
   pica: { name: 'Flexiones en pica', bodyweight: true },
   ytw: { name: 'Y-T-W tumbado boca abajo', bodyweight: true, side: 'de cada letra' },
+  // ---- Plan salud (perfil de Mari): sus ejercicios están en salud.js ----
+  ...EX_SALUD,
 };
 
 // Sitios donde se puede entrenar: fuerza (gimnasio, en casa con mancuernas, sin material) y carrera (pista, calle)
