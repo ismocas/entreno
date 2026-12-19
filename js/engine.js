@@ -1,5 +1,6 @@
 // Calendario, progresión de pesos y estadísticas.
 import { EX, EQUIP, weekInfo, isTestWeek, buildSession, buildExam, buildShort, buildReturn, reengage, adaptPlace, isRun } from './plan.js';
+import { isSaludCode, buildSalud, adaptSalud } from './salud.js';
 
 // ---------- Fechas (siempre en hora local, formato YYYY-MM-DD) ----------
 export const DAY_MS = 86400000;
@@ -94,6 +95,7 @@ export function sessionOpts(state) { return { useFemoral: !!state.settings.useFe
 // Sitio elegido para una sesión: el guardado en la sesión o, si no, el último elegido en la app
 export function placeFor(state, item) {
   if (item.place) return item.place;
+  if (isSaludCode(item.code)) return state.settings.placeStrength || 'db';
   return isRun(item.code) ? state.settings.placeRun || 'track' : state.settings.placeStrength || 'gym';
 }
 
@@ -101,6 +103,12 @@ export function placeFor(state, item) {
 export function sessionFor(state, item) {
   const o = sessionOpts(state);
   const place = placeFor(state, item);
+  // Plan salud (perfil de Mari)
+  if (isSaludCode(item.code)) {
+    let m = buildSalud(item);
+    if (item.re) m = reengage(m);
+    return adaptSalud(m, place);
+  }
   let s;
   if (item.code.startsWith('E')) s = buildExam(Number(item.code[1]), item.week, o);
   else {
@@ -148,6 +156,7 @@ export function matchOn(state, dateStr) { return (state.matches || []).filter((m
 export function incrementFor(state, key) {
   const ov = state.settings.increments?.[key];
   if (ov) return ov;
+  if (EX[key]?.inc) return EX[key].inc;
   return EQUIP[EX[key]?.equip]?.inc ?? 2.5;
 }
 const roundTo = (x, inc) => Math.round(Math.round(x / inc) * inc * 100) / 100;

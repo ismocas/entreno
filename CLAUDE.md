@@ -44,6 +44,7 @@ JavaScript puro con módulos ES, **sin herramientas de compilación** (no hay np
 | `js/plan.js` | Plan: ejercicios, sesiones por fase y semana, descargas, tests, semanas cortas (A/B), reenganche, vuelta tras parón, modo exámenes |
 | `js/engine.js` | Qué toca hoy según lo entrenado, avance del plan y progresión de pesos (doble progresión con RIR) |
 | `js/storage.js` | Perfiles, guardado en `localStorage` y copias de seguridad JSON |
+| `js/salud.js` | Plan salud (perfil de Mari): ejercicios, sesiones A/B, fases, pruebas, versiones y qué toca hoy |
 | `js/tech.js` | Técnica de cada ejercicio |
 | `sw.js` | *Service worker* (funcionamiento sin conexión y actualizaciones) |
 | `manifest.webmanifest` | Datos de la app instalable |
@@ -87,6 +88,24 @@ No hay días fijos: todo se recalcula a partir de las sesiones guardadas (un dí
   y Mari en `entreno.mari`. Un perfil que se usa por primera vez en un móvil empieza ese día en la semana 0.
 - Las copias de seguridad son del perfil activo e importar sustituye solo los datos de ese perfil.
 
+## Plan salud: perfil de Mari (desde `entreno-v11`)
+
+Todo está en `js/salud.js`; sus ejercicios (claves `m…`, con `plan: 'salud'`) se añaden a `EX` y llevan su propio historial.
+Las sesiones tienen código `MA` / `MB` (`isSaludCode`) y `sessionFor()` las construye con `buildSalud()` + `adaptSalud()`.
+
+- 3 sesiones de fuerza por semana, alternando A y B, y **nunca fuerza dos días seguidos**: el día después toca caminar
+  (6.000 pasos; 7.000 desde la semana 5; 8.000 desde la 9). Los paseos se apuntan aparte (`walks`), no cuentan como sesión.
+- Ciclo de 12 semanas: 1-3 aprender (2 series, RIR 3-4) · 4 suave · 5-7 progresar (3 series, RIR 2-3) · 8 suave ·
+  9-11 más fuerte (RIR 1-2) · 12 suave. 12-15 repeticiones; al hacer 15 en todas las series, sube el peso (de 1 en 1 kg).
+- Pruebas (silla 30 s, plancha, equilibrio a una pierna) en la semana 1 y la 12, dentro de la primera sesión de esa semana.
+- Mismas reglas de parones que el plan de rendimiento; tras 28 días o más, 2 semanas de vuelta y luego a la semana 3 del ciclo.
+- Sitios: Mancuernas (en casa con banco inclinable; por defecto) · Gimnasio · Sin material.
+- Explicaciones (desde `entreno-v12`): en vez de RIR, la pregunta "¿Cuántas más podrías haber hecho?" (`MARGIN`, guarda el mismo
+  número que el RIR); técnica paso a paso con "Dónde lo notas", "Cuidado con", "Más fácil" y vídeo (`TECH_SALUD` en `js/tech.js`;
+  sin vídeo propio, botón de búsqueda en YouTube); explicación la primera vez (`INTRO`, `settings.introSeen`), diccionario (`GLOSARIO`)
+  y consejos (`PAUTAS`) en Ajustes → Ayuda; avisos de agua y respiración en los descansos y botón "Me molesta" (salta el ejercicio y lo apunta en las notas).
+- Todos los textos de su perfil, claros y sin tecnicismos. Lo personal y de salud de Mari está en el repositorio privado (`madre.md`).
+
 ## Reglas para no romper nada
 
 - **Cada vez que cambies cualquier archivo de la app, sube `VERSION` en `sw.js`**
@@ -96,13 +115,15 @@ No hay días fijos: todo se recalcula a partir de las sesiones guardadas (un dí
   No cambies la estructura guardada sin una migración y sin avisarle antes.
 - Si tocas el plan o la técnica, comprueba que todas las sesiones siguen construyéndose sin errores:
   semanas 0-12 y siguientes ciclos, las 5 sesiones, descargas, tests, semanas cortas (A/B), reenganche,
-  vuelta tras parón, modo exámenes (E1-E3), la sustitución curl nórdico / femoral y las versiones en casa y en la calle.
+  vuelta tras parón, modo exámenes (E1-E3), la sustitución curl nórdico / femoral, las versiones en casa y en la calle
+  y el plan salud de Mari (A/B, pruebas, semanas suaves, reenganche, vuelta y sus 3 versiones).
   Comprobación rápida con Node (desde la raíz del repo):
 
   ```bash
   node --input-type=module -e "
   const P = await import(process.cwd() + '/js/plan.js');
   const T = await import(process.cwd() + '/js/tech.js');
+  const E = await import(process.cwd() + '/js/engine.js');
   let n = 0;
   for (let w = 0; w <= 30; w++) for (const useFemoral of [false, true]) {
     const o = { useFemoral };
@@ -111,7 +132,10 @@ No hay días fijos: todo se recalcula a partir de las sesiones guardadas (un dí
       ...['L', 'X', 'J', 'S', 'V'].map((c) => P.buildReturn(1 + (w % 2), c, o)), ...[1, 2, 3].map((e) => P.buildExam(e, w, o))];
     const both = [...all, ...all.map(P.reengage)];
     const away = both.flatMap((s) => (P.isRun(s.code) ? ['street'] : ['db', 'home']).map((pl) => P.adaptPlace(s, pl)));
-    for (const s of [...both, ...away]) {
+    const mari = []; // plan salud: A y B, con y sin pruebas, reenganche, vuelta tras parón y las 3 versiones
+    for (const code of ['MA', 'MB']) for (const tests of [false, true]) for (const re of [false, true]) for (const rw of [0, 1, 2])
+      for (const pl of ['db', 'gym', 'home']) mari.push(E.sessionFor({ settings: { placeStrength: pl }, sessions: [] }, { code, week: w, tests, re, rw }));
+    for (const s of [...both, ...away, ...mari]) {
       s.steps.forEach((st, i) => { if (!st) throw new Error(s.title + ': paso ' + i + ' vacío, semana ' + w); T.techFor(st); }); n++;
     }
   }

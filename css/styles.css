@@ -45,6 +45,7 @@ svg.i { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-widt
   color: var(--text2); padding: 10px 14px; font-size: 15px; width: 100%; }
 .ghost.acc { border: 1.5px solid var(--acc); color: var(--acc); font-weight: 600; }
 .ghost.danger { color: var(--danger); border-color: #5a2a25; }
+a.ghost, a.link { text-decoration: none; }
 .link { color: var(--acc); font-size: 14px; padding: 6px 0; display: inline-flex; gap: 6px; align-items: center; }
 .btns { display: flex; gap: 8px; }
 
@@ -117,6 +118,8 @@ svg.i { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-widt
 .clock { font-size: 56px; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; line-height: 1.05; }
 .tabnum { font-variant-numeric: tabular-nums; }
 .tech ul { margin: 10px 0 0; padding-left: 18px; color: var(--text2); font-size: 14px; }
+.tech ol { margin: 10px 0 12px; padding-left: 20px; color: var(--text2); font-size: 15px; line-height: 1.45; }
+.tech ol li { margin-bottom: 6px; }
 .tech li { margin: 4px 0; }
 .phase { display: grid; grid-template-columns: 112px 1fr; gap: 10px; font-size: 14px; padding-top: 10px; margin-top: 10px; border-top: 0.5px solid var(--line); }
 .phase span:first-child { font-weight: 600; font-size: 13px; }

@@ -1,9 +1,9 @@
 // Service worker: guarda la app en el móvil para que funcione sin conexión.
 // Al cambiar cualquier archivo de la app, sube el número de versión.
-const VERSION = 'entreno-v10';
+const VERSION = 'entreno-v12';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/styles.css',
-  'js/app.js', 'js/plan.js', 'js/engine.js', 'js/storage.js', 'js/tech.js',
+  'js/app.js', 'js/plan.js', 'js/engine.js', 'js/storage.js', 'js/tech.js', 'js/salud.js',
   'icons/kleos.svg', 'icons/kleos-192.png', 'icons/kleos-512.png', 'icons/kleos-maskable-512.png',
 ];
 
