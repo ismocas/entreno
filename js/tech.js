@@ -580,6 +580,7 @@ Object.assign(HOW, {
 const VIDEO_HOW = {
   'Gato-vaca': yt('BWxZLqWKtGE'), 'Puente de glúteo sin peso': yt('Re9RqrxGKvk'), 'Sentadilla al aire': yt('aT-f3mksVQg'),
   'Pectoral sujetándote a algo': yt('XQTovECG4_c'), 'Isquiotibiales': yt('K0WNeH9ivkw'), 'Piriforme': yt('epLPmRTfPo8'), 'Cuádriceps': yt('WVcBIydHReY'),
+  'Movilidad articular': yt('j6ba-TNg7ns'),
   'Flexor de cadera': yt('Sx3tO9yH2yY'), 'Postura del niño': yt('DsuwbRpqOuE'),
 };
 export function techSalud(step) { return (step.key && TECH_SALUD[step.key]) || TECH_SALUD[step.name] || null; }
