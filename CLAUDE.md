@@ -50,6 +50,9 @@ JavaScript puro con módulos ES, **sin herramientas de compilación** (no hay np
 | `manifest.webmanifest` | Datos de la app instalable |
 | `icons/kleos-*.png`, `icons/kleos.svg` | Iconos |
 
+Calentamiento y estiramientos (desde `entreno-v14`, los dos perfiles): lo que va por tiempo ("30 s", "30 s por lado", "5 min")
+lleva cuenta atrás (`itemTime()` en `js/app.js`). En "por lado" se pulsa una vez por cada lado y se marca solo al acabar.
+
 ## Cómo decide la app qué toca (desde la versión `entreno-v6`)
 
 No hay días fijos: todo se recalcula a partir de las sesiones guardadas (un día sin sesión = día sin entrenar).
