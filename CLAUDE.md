@@ -82,13 +82,14 @@ No hay días fijos: todo se recalcula a partir de las sesiones guardadas (un dí
 
 ## Perfiles (desde `entreno-v10`)
 
-- Tres perfiles fijos, definidos en `PROFILES` (`js/storage.js`): **Ismael** (plan `kleos`, el de rendimiento),
-  **Mari** (plan `salud`: más sencillo y todo mejor explicado) y **Papá** (desde `entreno-v16`: plan `salud`, variante `lite`).
+- Cuatro perfiles fijos, definidos en `PROFILES` (`js/storage.js`): **Ismael** (plan `kleos`, el de rendimiento),
+  **Mari** (plan `salud`: más sencillo y todo mejor explicado), **Papá** (desde `entreno-v16`: plan `salud`, variante `lite`)
+  y **Lourdes** (desde `entreno-v17`: plan `salud`, variante `flex`).
   El usuario aceptó que estos nombres estén en el repositorio; no añadas más datos de ellos.
 - La primera vez, la app pregunta "¿Quién eres?"; después recuerda el perfil en ese móvil (`entreno.perfiles` = `{active}`).
   Se cambia con la inicial de arriba en Hoy o en Ajustes → Perfil.
 - Datos de cada perfil: Ismael en `entreno.v1` (los de siempre; en un móvil con esos datos, se elige Ismael solo),
-  Mari en `entreno.mari` y Papá en `entreno.papa`. Un perfil que se usa por primera vez en un móvil empieza ese día en la semana 0.
+  Mari en `entreno.mari`, Papá en `entreno.papa` y Lourdes en `entreno.lourdes`. Un perfil que se usa por primera vez en un móvil empieza ese día en la semana 0.
 - Las copias de seguridad son del perfil activo e importar sustituye solo los datos de ese perfil.
 
 ## Plan salud: perfil de Mari (desde `entreno-v11`)
@@ -127,6 +128,20 @@ Usa `js/salud.js` con la variante `lite` (`setVariant()`, que la app fija al abr
   de Papá se pasan a masculino con la tabla `MASC` de `js/app.js` (añade ahí cualquier texto nuevo en femenino que él vaya a ver).
 - Lo personal de Papá está en el repositorio privado (`padre.md`).
 
+## Perfil de Lourdes: circuito corto sin obligaciones (desde `entreno-v17`)
+
+También en `js/salud.js`, variante `flex` (`isFlex()`). Sesiones `NA` / `NB` (`isFlexCode`), construidas con `buildFlex()`.
+
+- Casi sin tiempo: **ningún objetivo semanal obligatorio** (lo ideal, 2). Siempre ofrece la siguiente sesión (A y B alternas)
+  y avanza por **sesiones hechas**, no por semanas: cada `FLEX_STEP` (6) sesiones, un nivel más (`FLEX_LEVELS`: 2 vueltas → 3 → más repeticiones).
+  `flow()` devuelve siempre la semana 0 y `flexToday()` dice qué toca. 28 días o más sin entrenar: la siguiente, más suave (`back`).
+- En casa sin material y **en circuito**: 5 ejercicios, 30 s entre ejercicios y 60 s entre vueltas. Cada vuelta es un paso
+  (`round`, `rounds`, `pos`, `of`); al guardar, las series de un mismo ejercicio se juntan en una sola entrada.
+- **Versión exprés** de 10 minutos (una vuelta; `settings.express`, selector Normal / Exprés).
+- Ejercicios suaves y sin impacto (sin saltos), elegidos a partir de lo que hay en el repositorio privado: no los cambies sin mirarlo.
+- Pruebas: plancha y, opcional, la cintura (`TESTS_FLEX`), en la 1.ª sesión y cada 12 (no en la exprés).
+- Lo personal de Lourdes está en el repositorio privado (`novia.md`).
+
 ## Reglas para no romper nada
 
 - **Cada vez que cambies cualquier archivo de la app, sube `VERSION` en `sw.js`**
@@ -137,7 +152,8 @@ Usa `js/salud.js` con la variante `lite` (`setVariant()`, que la app fija al abr
 - Si tocas el plan o la técnica, comprueba que todas las sesiones siguen construyéndose sin errores:
   semanas 0-12 y siguientes ciclos, las 5 sesiones, descargas, tests, semanas cortas (A/B), reenganche,
   vuelta tras parón, modo exámenes (E1-E3), la sustitución curl nórdico / femoral, las versiones en casa y en la calle
-  y el plan salud de Mari (A/B, pruebas, semanas suaves, reenganche, vuelta y sus 3 versiones) y el de Papá (PA/PB).
+  y el plan salud de Mari (A/B, pruebas, semanas suaves, reenganche, vuelta y sus 3 versiones), el de Papá (PA/PB)
+  y el de Lourdes (NA/NB: niveles, vuelta tras parón y exprés).
   Comprobación rápida con Node (desde la raíz del repo):
 
   ```bash
@@ -154,8 +170,9 @@ Usa `js/salud.js` con la variante `lite` (`setVariant()`, que la app fija al abr
     const both = [...all, ...all.map(P.reengage)];
     const away = both.flatMap((s) => (P.isRun(s.code) ? ['street'] : ['db', 'home']).map((pl) => P.adaptPlace(s, pl)));
     const mari = []; // plan salud (Mari y Papá): A y B, con y sin pruebas, reenganche, vuelta tras parón y las 3 versiones
-    for (const code of ['MA', 'MB', 'PA', 'PB']) for (const tests of [false, true]) for (const re of [false, true]) for (const rw of [0, 1, 2])
-      for (const pl of ['db', 'gym', 'home']) mari.push(E.sessionFor({ settings: { placeStrength: pl }, sessions: [] }, { code, week: w, tests, re, rw }));
+    for (const code of ['MA', 'MB', 'PA', 'PB', 'NA', 'NB']) for (const tests of [false, true]) for (const re of [false, true]) for (const rw of [0, 1, 2])
+      for (const pl of ['db', 'gym', 'home']) mari.push(E.sessionFor({ settings: { placeStrength: pl }, sessions: [] },
+        { code, week: w, tests, re, rw, level: 1 + (w % 3), back: rw > 0, express: pl === 'home' }));
     for (const s of [...both, ...away, ...mari]) {
       s.steps.forEach((st, i) => { if (!st) throw new Error(s.title + ': paso ' + i + ' vacío, semana ' + w); T.techFor(st); }); n++;
     }

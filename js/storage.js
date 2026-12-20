@@ -11,6 +11,8 @@ export const PROFILES = [
   { id: 'mari', name: 'Mari', plan: 'salud', key: 'entreno.mari' },
   // Papá: plan salud en versión corta y aún más sencilla, solo con mancuernas; textos en masculino
   { id: 'papa', name: 'Papá', plan: 'salud', variant: 'lite', masc: true, key: 'entreno.papa' },
+  // Lourdes: circuito corto en casa sin material, sin objetivo semanal obligatorio
+  { id: 'lourdes', name: 'Lourdes', plan: 'salud', variant: 'flex', key: 'entreno.lourdes' },
 ];
 let KEY = null; // clave del perfil activo (sin perfil elegido no se guarda nada)
 

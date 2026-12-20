@@ -31,20 +31,29 @@ export const EX_SALUD = {
   mZancadaSin: { name: 'Zancada hacia atrás sin peso', bodyweight: true, side: 'por pierna', plan: 'salud' },
   mFlexInclinada: { name: 'Flexiones con las manos en la encimera', bodyweight: true, plan: 'salud' },
   mYT: { name: 'Y-T tumbada boca abajo', bodyweight: true, plan: 'salud' },
+  // ---- Perfil de Lourdes (circuito en casa, sin material) ----
+  lFlexPared: { name: 'Flexiones en la pared con antebrazos', bodyweight: true, plan: 'salud' },
+  lBisagra: { name: 'Bisagra de cadera', bodyweight: true, plan: 'salud' },
+  lAbduccion: { name: 'Abducción de cadera tumbada de lado', bodyweight: true, side: 'por pierna', plan: 'salud' },
+  lSuperman: { name: 'Superman', bodyweight: true, plan: 'salud' },
+  lTalones: { name: 'Elevación de talones', bodyweight: true, plan: 'salud' },
+  lDeadBug: { name: 'Dead bug', bodyweight: true, side: 'por lado', plan: 'salud' },
 };
 
 export const PLACES_SALUD = [['db', 'Mancuernas'], ['gym', 'Gimnasio'], ['home', 'Sin material']];
 export const TARGET_SALUD = 3; // sesiones de fuerza por semana
 // Sesiones del plan salud: MA y MB (Mari) y PA y PB (versión corta y aún más sencilla: perfil de Papá)
-export const isSaludCode = (code) => /^(MA|MB|PA|PB)$/.test(String(code || ''));
+export const isSaludCode = (code) => /^(MA|MB|PA|PB|NA|NB)$/.test(String(code || ''));
 export const isLiteCode = (code) => /^(PA|PB)$/.test(String(code || ''));
+export const isFlexCode = (code) => /^(NA|NB)$/.test(String(code || ''));
 
-// Variante del perfil activo: 'mari' o 'lite' (Papá). La app la fija al abrir el perfil.
+// Variante del perfil activo: 'mari', 'lite' (Papá) o 'flex' (Lourdes). La app la fija al abrir el perfil.
 let VARIANT = 'mari';
-export function setVariant(v) { VARIANT = v === 'lite' ? 'lite' : 'mari'; }
+export function setVariant(v) { VARIANT = v === 'lite' || v === 'flex' ? v : 'mari'; }
 export const isLite = () => VARIANT === 'lite';
-// Papá: objetivo 2 sesiones por semana (una 3.ª, si entrena con Mari, cuenta como extra)
-export const targetSalud = () => (isLite() ? 2 : TARGET_SALUD);
+export const isFlex = () => VARIANT === 'flex';
+// Papá: objetivo 2 sesiones por semana (una 3.ª, si entrena con Mari, cuenta como extra). Lourdes: lo ideal, 2 (sin obligación)
+export const targetSalud = () => (isLite() || isFlex() ? 2 : TARGET_SALUD);
 
 // ---------- Calentamiento y estiramientos ----------
 const ck = (title, minutes, items) => ({ type: 'checklist', title, minutes, items: items.map(([name, qty, note]) => ({ name, qty, note: note || '' })) });
@@ -230,8 +239,74 @@ function sessionPB(phase) {
 
 const BUILD = { MA: sessionA, MB: sessionB, PA: sessionPA, PB: sessionPB };
 
+// ---------- Perfil de Lourdes: circuito corto en casa, sin material ----------
+// Ejercicios suaves y sin impacto (el porqué, en el repositorio privado).
+// Avanza por sesiones hechas, no por semanas: cada 6 sesiones, un nivel más. Sin objetivo semanal obligatorio.
+export const FLEX_STEP = 6;
+export const FLEX_LEVELS = [
+  { rounds: 2, reps: [10, 12], legs: [12, 15], plank: 20, minutes: 20 },
+  { rounds: 3, reps: [10, 12], legs: [12, 15], plank: 25, minutes: 25 },
+  { rounds: 3, reps: [12, 15], legs: [15, 20], plank: 30, minutes: 25 },
+];
+export const flexLevel = (n) => Math.min(FLEX_LEVELS.length, Math.floor(n / FLEX_STEP) + 1);
+const EASY = 'Si algo molesta, baja menos o sáltalo';
+const FLEX_A = [
+  ['mSentSilla', 'legs', 'Baja despacio hasta rozar la silla; puedes sentarte un momento. ' + EASY],
+  ['lFlexPared', 'reps', 'Con los antebrazos apoyados en la pared, el cuerpo recto'],
+  ['mPuenteSuelo', 'legs', 'Aprieta los glúteos arriba 1 segundo'],
+  ['mYT', 'reps', 'Despacio, juntando los omóplatos. Los brazos no cargan peso'],
+  ['Plancha frontal', 'plank', 'Sobre los antebrazos. Con las rodillas apoyadas en un cojín si hace falta'],
+];
+const FLEX_B = [
+  ['lBisagra', 'legs', 'Manos en la cintura. Cadera hacia atrás con la espalda recta; las rodillas, solo un poco dobladas'],
+  ['lAbduccion', 'reps', 'Tumbada de lado, la pierna de arriba estirada: súbela sin girar la cadera y baja despacio'],
+  ['lSuperman', 'reps', 'Boca abajo: sube a la vez un poco brazos y piernas, aguanta 2 segundos y baja'],
+  ['lTalones', 'legs', 'De pie, con los antebrazos o los dedos apoyados en la pared. Sube de puntillas despacio y baja controlando'],
+  ['lDeadBug', 'reps', 'Boca arriba, la zona lumbar pegada al suelo todo el rato. Lento'],
+];
+const warmupFlex = () => ck('Calentamiento', 3, [
+  ['Movilidad articular', '10 de cada', 'Círculos de tobillos, rodillas, hombros, muñecas y cuello'],
+  ['Gato-vaca', '10', 'Con los puños cerrados y un cojín bajo las rodillas'],
+  ['Puente de glúteo sin peso', '10', 'Aprieta los glúteos arriba'],
+]);
+const stretchesFlex = (express) => ck('Estiramientos', express ? 1 : 3, express
+  ? [['Isquiotibiales', '30 s'], ['Gemelo en la pared', '30 s por lado']]
+  : [['Isquiotibiales', '30 s'], ['Piriforme', '30 s por lado'], ['Pectoral sujetándote a algo', '30 s por lado'], ['Gemelo en la pared', '30 s por lado']]);
+export const TESTS_FLEX = [
+  { ...TESTS[1], note: 'Sobre los antebrazos y de rodillas si es como la haces. Aguanta todo lo que puedas con buena postura y para en cuanto la cadera se hunda' },
+  { ...TESTS_LITE[1] },
+];
+
+// item: {code: 'NA' | 'NB', level, back, express, tests}
+export function buildFlex(item) {
+  const lv = FLEX_LEVELS[(item.back ? 1 : item.level || 1) - 1];
+  const rounds = item.express ? 1 : item.back ? 2 : lv.rounds;
+  const list = item.code === 'NB' ? FLEX_B : FLEX_A;
+  const circuit = [];
+  for (let r = 1; r <= rounds; r++) {
+    list.forEach(([key, kind, note], k) => {
+      const endRound = k === list.length - 1;
+      const rest = endRound ? 60 : 30;
+      const base = { sets: 1, rest, restText: `${rest} s`, note, round: r, rounds, pos: k + 1, of: list.length, flex: true };
+      if (kind === 'plank') circuit.push({ ...base, type: 'hold', name: key, sec: lv.plank, side: false });
+      else {
+        const [a, b] = lv[kind];
+        circuit.push({ ...base, type: 'bodyweight', key, repMin: a, repMax: b, rir: null });
+      }
+    });
+  }
+  const tests = item.tests && !item.express ? TESTS_FLEX.map((t) => ({ ...t })) : [];
+  const letter = item.code === 'NB' ? 'B' : 'A';
+  const sub = `Circuito en casa · ${rounds} vuelta${rounds > 1 ? 's' : ''}`;
+  return { code: item.code, title: `Sesión ${letter}${item.express ? ' exprés' : ''}${tests.length ? ' + pruebas' : ''}`,
+    subtitle: item.back ? 'Vuelta tras parón · ' + sub : sub,
+    minutes: (item.express ? 10 : lv.minutes) + (tests.length ? 5 : 0), tests: tests.length > 0, express: !!item.express,
+    steps: [warmupFlex(), ...tests, ...circuit, stretchesFlex(item.express)] };
+}
+
 // item: {code: 'MA' | 'MB', week, tests, re, rw}
 export function buildSalud(item) {
+  if (isFlexCode(item.code)) return buildFlex(item);
   const code = BUILD[item.code] ? item.code : 'MA';
   let s;
   if (item.rw) s = { ...BUILD[code]('aprender'), subtitle: 'Vuelta tras parón · ' + BUILD[code]('aprender').subtitle };
@@ -304,6 +379,7 @@ const datesOf = (state) => [...new Set(recsOf(state).map((s) => s.date))].sort()
 // avanza una semana por cada semana real con 2 o más sesiones; 14-27 días sin entrenar, una semana atrás;
 // 28 o más, 2 semanas de vuelta y luego a la semana 3 del ciclo (sin repetir las pruebas).
 export function flow(state, t = todayStr()) {
+  if (isFlex()) return { pw: 0, rw: 0, retTarget: 0 }; // Lourdes: avanza por sesiones, no por semanas
   const f = state.flow || { since: monday(t), week: 0 };
   let pw = f.week, retLeft = 0, retTarget = 0, weekCount = 0;
   const all = datesOf(state);
@@ -373,6 +449,30 @@ export function todayPlan(state) {
     minutes: walkMinutes(w), extra, walkedToday };
 }
 
+// Lourdes: qué toca hoy. Nunca hay obligación: siempre ofrece la siguiente sesión (A y B alternas).
+export function flexToday(state) {
+  const t = todayStr();
+  const recs = recsOf(state);
+  const n = recs.length;
+  const level = flexLevel(n);
+  const doneToday = recs.filter((s) => s.date === t);
+  const lastDay = [...datesOf(state)].reverse().find((d) => d < t) || null;
+  const off = lastDay ? diff(lastDay, t) - 1 : null;
+  const back = !doneToday.length && off !== null && off >= 28;
+  const last = recs[recs.length - 1];
+  const code = last && last.code === 'NA' ? 'NB' : 'NA';
+  const express = !!state.settings.express;
+  // Pruebas: en la 1.ª sesión y cada 12 (no en la exprés: se dejan para la siguiente)
+  const due = Math.floor(n / 12) * 12;
+  const tests = !express && !back && !recs.slice(due).some((r) => r.tests);
+  const item = { key: `${t}-${code}${express ? 'x' : ''}`, code, week: 0, date: t, level, back, express, tests };
+  const ws = monday(t);
+  const weekCount = recs.filter((s) => s.date >= ws && s.date <= t).length;
+  const yesterday = recs.some((s) => s.date === shift(t, -1));
+  const toNext = level < FLEX_LEVELS.length ? FLEX_STEP - (n % FLEX_STEP) : 0;
+  return { item, n, level, toNext, back, off, doneToday, weekCount, yesterday, target: 2 };
+}
+
 // ---------- Ayuda: explicación de la primera vez, diccionario y pautas ----------
 export const INTRO = [
   ['Cada día te dice qué toca', 'Una sesión de fuerza (la A o la B) o salir a caminar. No hay días fijos: entrenas cuando puedas.'],
@@ -391,8 +491,23 @@ export const INTRO_LITE = [
   ['Apunta cada serie', 'Las repeticiones y el peso ya vienen puestos: si has hecho eso, solo pulsa "Apuntar serie". La app te sube el peso cuando toca.'],
   ['Si te tienes que ir', 'Pulsa la ✕ de arriba: la app guarda por dónde ibas y sigues cuando vuelvas.'],
 ];
-export const intro = () => (isLite() ? INTRO_LITE : INTRO);
-export const glosario = () => (isLite() ? GLOSARIO.filter(([k]) => k !== 'Margen' && k !== 'Equilibrio y agilidad') : GLOSARIO);
+// Lourdes: sesiones cortas, sin obligaciones
+export const INTRO_FLEX = [
+  ['Entrenas cuando puedas', 'No hay días fijos ni obligaciones. Lo ideal serían 2 sesiones por semana, pero cada una cuenta.'],
+  ['Sesiones cortas', 'Unos 20 minutos, en casa y sin material. Si un día vas muy justa de tiempo, elige la versión exprés de 10 minutos.'],
+  ['En circuito', 'Haces los 5 ejercicios seguidos, con 30 segundos de descanso entre uno y otro, y luego repites la vuelta.'],
+  ['Si algo molesta', 'Pulsa "Me molesta" y pasas al siguiente ejercicio. Mejor saltarse uno que forzar.'],
+  ['Subes de nivel', 'Cada 6 sesiones, la app te pone un poco más: más vueltas o más repeticiones. Tarde lo que tarde.'],
+];
+export const intro = () => (isLite() ? INTRO_LITE : isFlex() ? INTRO_FLEX : INTRO);
+const GLOSARIO_FLEX = [
+  ['Vuelta', 'Hacer los 5 ejercicios del circuito una vez, uno detrás de otro. "3 vueltas" quiere decir que repites el circuito 3 veces.'],
+  ['Nivel', 'Cada 6 sesiones subes de nivel: primero 2 vueltas, luego 3, y después más repeticiones. No importa cuánto tardes en hacerlas.'],
+  ['Versión exprés', 'Para los días con muy poco tiempo: una sola vuelta, unos 10 minutos. Mejor eso que nada.'],
+];
+export const glosario = () => (isLite() ? GLOSARIO.filter(([k]) => k !== 'Margen' && k !== 'Equilibrio y agilidad')
+  : isFlex() ? [...GLOSARIO.filter(([k]) => !['Margen', 'Equilibrio y agilidad', 'Peso por mano', 'Cómo sube el peso', 'Semana suave', 'Sesión de reenganche', 'Serie'].includes(k)), ...GLOSARIO_FLEX]
+  : GLOSARIO);
 
 export const GLOSARIO = [
   ['Serie', 'Un grupo de repeticiones seguidas, sin parar. "2 series de 12-15" quiere decir: haces entre 12 y 15 repeticiones, descansas y lo repites otra vez.'],
