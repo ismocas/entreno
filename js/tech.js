@@ -569,6 +569,43 @@ export const TECH_SALUD = {
   },
 };
 TECH_SALUD.mZancadaSin = TECH_SALUD.mZancada;
+// Perfil de Lourdes
+Object.assign(TECH_SALUD, {
+  lFlexPared: {
+    steps: ['De pie frente a una pared, a un paso largo de ella', 'Apoya los antebrazos en la pared, a la altura del pecho, con los codos debajo de los hombros',
+      'Con el cuerpo recto, acerca el pecho a la pared doblando los brazos', 'Empuja con los antebrazos para volver'],
+    feel: 'Pecho, hombros y parte de atrás del brazo', care: 'Cuerpo recto, sin sacar el culete ni hundir la cadera',
+    easier: 'Ponte más cerca de la pared', video: yt('EqeVyzyy1Vw'),
+  },
+  lBisagra: {
+    steps: ['De pie, con los pies a la anchura de las caderas y las manos en la cintura', 'Rodillas solo un poco dobladas',
+      'Lleva la cadera hacia atrás inclinando el tronco con la espalda recta, como si cerraras una puerta con el culete', 'Vuelve arriba apretando los glúteos'],
+    feel: 'Parte de atrás de los muslos y glúteos', care: 'Espalda siempre recta. Las rodillas no se mueven: el movimiento es de la cadera',
+    easier: 'Menos recorrido', video: yt('dkonQRQedJg'),
+  },
+  lAbduccion: {
+    steps: ['Tumbada de lado, con la cabeza apoyada en el brazo', 'La pierna de abajo doblada para estar estable; la de arriba, estirada',
+      'Sube la pierna de arriba sin girar la cadera ni echarla hacia atrás', 'Baja despacio. Haz todas las de un lado y luego cambia'],
+    feel: 'El lateral del glúteo', care: 'La punta del pie mirando al frente, no hacia arriba', easier: 'Sube menos', video: yt('z4RdLqEXmx0'),
+  },
+  lSuperman: {
+    steps: ['Tumbada boca abajo, con los brazos estirados por delante', 'Mira al suelo para no forzar el cuello',
+      'Sube un poco a la vez brazos, pecho y piernas', 'Aguanta 2 segundos arriba y baja despacio'],
+    feel: 'Espalda, glúteos y parte de atrás de los hombros', care: 'Poco recorrido: no hace falta subir mucho. Si notas la zona lumbar, sube menos',
+    easier: 'Sube solo los brazos, o solo las piernas', video: yt('pvbURmMVjkw'),
+  },
+  lTalones: {
+    steps: ['De pie junto a una pared, con los antebrazos o la punta de los dedos apoyados para mantener el equilibrio',
+      'Sube de puntillas despacio, todo lo alto que puedas', 'Aguanta 1 segundo arriba', 'Baja controlando, sin dejarte caer'],
+    feel: 'Gemelos (la parte de atrás de la pierna, debajo de la rodilla)', care: 'Las rodillas estiradas pero sin bloquearlas',
+    easier: 'Menos recorrido', video: yt('EyHze_DHQq0'),
+  },
+  lDeadBug: {
+    steps: ['Tumbada boca arriba, con los brazos estirados hacia el techo', 'Sube las piernas con las rodillas dobladas en ángulo recto',
+      'Pega la zona lumbar al suelo y estira a la vez un brazo hacia atrás y la pierna contraria', 'Vuelve y cambia de lado'],
+    feel: 'Abdomen', care: 'La zona lumbar no se despega del suelo. Si se despega, estira menos', easier: 'Mueve solo las piernas', video: yt('ZfZnirOwTcU'),
+  },
+});
 
 // Calentamiento y estiramientos del plan salud
 Object.assign(HOW, {
@@ -582,7 +619,7 @@ const VIDEO_HOW = {
   'Gato-vaca': yt('BWxZLqWKtGE'), 'Puente de glúteo sin peso': yt('Re9RqrxGKvk'), 'Sentadilla al aire': yt('aT-f3mksVQg'),
   'Pectoral sujetándote a algo': yt('XQTovECG4_c'), 'Isquiotibiales': yt('K0WNeH9ivkw'), 'Piriforme': yt('epLPmRTfPo8'), 'Cuádriceps': yt('WVcBIydHReY'),
   'Movilidad articular': yt('j6ba-TNg7ns'),
-  'Flexor de cadera': yt('Sx3tO9yH2yY'), 'Postura del niño': yt('DsuwbRpqOuE'),
+  'Flexor de cadera': yt('Sx3tO9yH2yY'), 'Gemelo en la pared': yt('Pb2bzjLjJ4E'), 'Postura del niño': yt('DsuwbRpqOuE'),
 };
 export function techSalud(step) { return (step.key && TECH_SALUD[step.key]) || TECH_SALUD[step.name] || null; }
 export function videoHow(name) { return VIDEO_HOW[name] || null; }

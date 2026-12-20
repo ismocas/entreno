@@ -9,7 +9,7 @@ import {
 import { load, save, askPersist, exportFile, parseImport, PROFILES, lastProfile, setLastProfile, useProfile, peekProfile } from './storage.js';
 import { techFor, howFor, NOTE_STRENGTH, NOTE_POWER, techSalud, videoHow, searchVideo } from './tech.js';
 import { PLACES_SALUD, targetSalud, weekInfo as sWeekInfo, flow as sFlow, todayPlan as sTodayPlan, stepsGoal, walkMinutes, isTestWeek as sIsTestWeek,
-  intro, glosario, PAUTAS, MARGIN, marginLabel, setVariant, isLite, isSaludCode } from './salud.js';
+  intro, glosario, PAUTAS, MARGIN, marginLabel, setVariant, isLite, isSaludCode, isFlex, flexToday, FLEX_LEVELS as LV_FLEX, FLEX_STEP } from './salud.js';
 
 // Perfiles: cada uno con su plan y sus datos. La app abre el último perfil usado.
 let activeId = lastProfile();
@@ -22,6 +22,7 @@ const curFlow = () => (sal() ? sFlow(state) : flow(state));
 const wInfo = (w) => (sal() ? sWeekInfo(w) : weekInfo(w));
 const target = () => (sal() ? targetSalud() : TARGET);
 const lite = () => sal() && isLite();
+const flexP = () => sal() && isFlex(); // Lourdes
 // Papá: los textos del plan salud están en femenino; se pasan a masculino al pintar la pantalla
 const MASC = [['Press militar sentada', 'Press militar sentado'], ['Tumbada', 'Tumbado'], ['tumbada', 'tumbado'],
   ['Sentada', 'Sentado'], ['sentada', 'sentado'], ['quedarte corta', 'quedarte corto']];
@@ -67,7 +68,7 @@ const P = {
 const ic = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
 
 const KIND = { L: 'piernas', X: 'tren superior', J: 'velocidad y sprints', V: 'carrera aeróbica', S: 'cuerpo completo', T: 'tests',
-  A: 'cuerpo completo A', B: 'cuerpo completo B', MA: 'la sesión A', MB: 'la sesión B', PA: 'la sesión A', PB: 'la sesión B' };
+  A: 'cuerpo completo A', B: 'cuerpo completo B', MA: 'la sesión A', MB: 'la sesión B', PA: 'la sesión A', PB: 'la sesión B', NA: 'la sesión A', NB: 'la sesión B' };
 const SPORT = { futbol: 'Fútbol', padel: 'Pádel' };
 
 function buzz(pattern) {
@@ -97,13 +98,14 @@ function stepDesc(s) {
   switch (s.type) {
     case 'checklist': return `~${s.minutes} min · ${s.items.length} ejercicios`;
     case 'strength': case 'bodyweight': {
+      if (s.round) return `Vuelta ${s.round} · ${s.repMin}-${s.repMax} repeticiones${ex.side ? ' ' + ex.side : ''}`;
       const r = s.rir !== null && s.rir !== undefined ? (sal() ? ' · margen ' : ' · RIR ') + (s.rirText || s.rir) : '';
       return sal() ? `${s.sets} series de ${s.repMin}-${s.repMax}${ex.side ? ' ' + ex.side : ''}${r} · descanso ${s.restText}`
         : `${s.sets} × ${s.repMin}-${s.repMax}${ex.side ? ' ' + ex.side : ''}${r} · ${s.restText}`;
     }
     case 'dominadas': return `${s.sets} × ${pullsText(s)} · ${s.restText}`;
     case 'power': return `${s.sets} × ${s.reps}${s.unit ? ' × ' + s.unit : ''}${s.side ? ' por lado' : ''}`;
-    case 'hold': return `${s.sets} × ${s.sec} s${s.side ? ' por lado' : ''}`;
+    case 'hold': return s.round ? `Vuelta ${s.round} · ${s.sec} s` : `${s.sets} × ${s.sec} s${s.side ? ' por lado' : ''}`;
     case 'sprint': return `${s.series > 1 ? s.series + ' series × ' : ''}${s.reps} × ${s.distance} al ${s.intensity} · recuperación ${s.recoveryText}`;
     case 'intervals': return s.desc;
     case 'circuit': return `${s.rounds} vueltas · ${s.work} s trabajo / ${s.rest} s descanso · ${s.stations.length} estaciones`;
@@ -215,6 +217,10 @@ function draftFor(i) {
   if (lg.draft) return lg.draft;
   const prev = lg.sets[lg.sets.length - 1];
   if (s.type === 'strength') return { reps: prev?.reps ?? s.repMin, kg: prev?.kg ?? (s.sug?.kg ?? 0), rir: sal() ? null : prev?.rir ?? (s.rir ?? null) };
+  if (s.type === 'bodyweight' && s.round && !prev) {
+    const before = c.steps.map((x, k) => (k < i && x.key === s.key ? c.logs[k]?.sets?.slice(-1)[0] : null)).filter(Boolean).pop();
+    return { reps: before?.reps ?? s.repMin, rir: null };
+  }
   if (s.type === 'bodyweight') return { reps: prev?.reps ?? s.repMin, rir: prev?.rir ?? (s.rir ?? null) };
   return { reps: prev?.reps ?? s.pulls, neg: prev?.neg ?? s.neg };
 }
@@ -303,7 +309,7 @@ function techCardSalud(s) {
     ${open ? `<ol>${t.steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>
       ${row('Dónde lo notas', t.feel)}${row('Cuidado con', t.care)}${row('Más fácil', t.easier)}
       <a class="ghost" href="${vid}" target="_blank" rel="noopener" style="margin-top:14px">${ic('play')} ${t.video ? 'Ver vídeo' : 'Buscar un vídeo'}</a>
-      ${['strength', 'bodyweight'].includes(s.type) ? `<div class="muted small" style="margin-top:12px">Las últimas repeticiones cuestan más: es normal. ${lite() ? 'Para cuando notes que te quedan 2 o 3 más.' : 'Para cuando te quede el margen que marca la app.'}</div>` : ''}` : ''}
+      ${['strength', 'bodyweight'].includes(s.type) ? `<div class="muted small" style="margin-top:12px">Las últimas repeticiones cuestan más: es normal. ${lite() || flexP() ? 'Para cuando notes que te quedan 2 o 3 más.' : 'Para cuando te quede el margen que marca la app.'}</div>` : ''}` : ''}
   </div>`;
 }
 
@@ -335,14 +341,14 @@ function setsBlock(s, i, lg, kind) {
       if (kind === 'strength') {
         st = stepper('reps', d.reps, sal() ? 'Repeticiones' : 'Reps', i) + stepper('kg', d.kg, ex.equip === 'mancuernas' ? 'Kg/mano' : 'Kg', i) + (hasRir && !sal() ? stepper('rir', d.rir, 'RIR', i) : '');
       } else if (kind === 'bodyweight') {
-        st = stepper('reps', d.reps, 'Reps', i) + (hasRir ? stepper('rir', d.rir, 'RIR', i) : '');
+        st = stepper('reps', d.reps, sal() ? 'Repeticiones' : 'Reps', i) + (hasRir ? stepper('rir', d.rir, 'RIR', i) : '');
       } else {
         st = stepper('reps', d.reps, 'Dominadas', i) + stepper('neg', d.neg, 'Negativas', i);
       }
       const n = kind === 'strength' ? (hasRir && !sal() ? 3 : 2) : kind === 'bodyweight' ? (hasRir ? 2 : 1) : 2;
       const margin = sal() && hasRir ? `<div style="margin-top:12px"><div class="lbl" style="text-align:left;font-size:13px">¿Cuántas más podrías haber hecho?</div>
         <div class="seg" style="width:100%">${MARGIN.map(([v, l]) => `<button style="flex:1;padding:8px 2px" class="${d.rir === v ? 'on' : ''}" data-a="margin" data-i="${i}" data-v="${v}">${l}</button>`).join('')}</div></div>` : '';
-      rows.push(`<div class="active"><div class="row" style="margin-bottom:10px"><span class="acc small">Serie ${k + 1}${ui.editSet !== null ? ' · editando' : ''}</span>
+      rows.push(`<div class="active"><div class="row" style="margin-bottom:10px"><span class="acc small">${s.round ? 'Vuelta ' + s.round : 'Serie ' + (k + 1)}${ui.editSet !== null ? ' · editando' : ''}</span>
         ${ui.editSet !== null ? `<button class="link" data-a="delSet" data-i="${i}" data-k="${k}" style="color:var(--danger);padding:0">Borrar</button>` : ''}</div>
         <div class="stps" style="--n:${n}">${st}</div>${margin}</div>`);
     } else if (x) {
@@ -361,7 +367,7 @@ function setsBlock(s, i, lg, kind) {
 
 function setsPrimary(s, i, lg, active) {
   if (active === null) return null;
-  return `<button class="btn" data-a="logSet" data-i="${i}">${ui.editSet !== null ? 'Guardar cambios' : `Apuntar serie ${active + 1}`}</button>`;
+  return `<button class="btn" data-a="logSet" data-i="${i}">${ui.editSet !== null ? 'Guardar cambios' : (s.round ? 'Apuntar' : `Apuntar serie ${active + 1}`)}</button>`;
 }
 
 // Frases sencillas para explicar el peso de hoy (plan salud)
@@ -380,6 +386,7 @@ function friendlyReason(sug) {
 }
 const hurtLink = (i) => (sal() ? `<button class="link" data-a="hurt" data-i="${i}" style="color:var(--muted)">${ic('shield')} Me molesta: saltar este ejercicio</button>` : '');
 function chipsSalud(s, ex) {
+  if (s.round) return [`Vuelta ${s.round} de ${s.rounds}`, `${s.repMin}-${s.repMax} repeticiones${ex?.side ? ' ' + ex.side : ''}`, `Después, ${s.rest} s de descanso`];
   const c = [`${s.sets} series`, `${s.repMin}-${s.repMax} repeticiones${ex?.side ? ' ' + ex.side : ''}`];
   if (s.rir !== null && s.rir !== undefined) c.push(`Margen ${s.rirText || s.rir}`);
   c.push(`Descanso ${s.restText}`);
@@ -462,11 +469,11 @@ R.hold = (s, i, lg) => {
   const per = s.side ? 2 : 1;
   const rows = Array.from({ length: total }, (_, k) =>
     `<div class="setrow ${k < done ? 'done' : 'todo'}" style="grid-template-columns:1fr 22px;${k === done ? 'border:1px solid var(--acc);color:var(--text)' : ''}">
-     <span>Serie ${Math.floor(k / per) + 1}${sideLabel(s, k)}</span><span class="acc">${k < done ? ic('check') : ''}</span></div>`).join('');
+     <span>${s.round ? 'Vuelta ' + s.round : 'Serie ' + (Math.floor(k / per) + 1)}${sideLabel(s, k)}</span><span class="acc">${k < done ? ic('check') : ''}</span></div>`).join('');
   return {
-    chips: [`${s.sets} × ${s.sec} s${s.side ? ' por lado' : ''}`, `Descanso ${s.rest} s`],
+    chips: s.round ? [`Vuelta ${s.round} de ${s.rounds}`, `${s.sec} s`, `Después, ${s.rest} s de descanso`] : [`${s.sets} × ${s.sec} s${s.side ? ' por lado' : ''}`, `Descanso ${s.rest} s`],
     body: `${done < total ? `<div class="card" style="text-align:center;padding:22px 14px">
-        <div class="muted">Serie ${Math.floor(done / per) + 1}${sideLabel(s, done)}</div>
+        <div class="muted">${s.round ? 'Vuelta ' + s.round : 'Serie ' + (Math.floor(done / per) + 1)}${sideLabel(s, done)}</div>
         <div class="clock" style="margin-top:6px"><span data-hold>${rem}</span><span style="font-size:20px;color:var(--muted)"> s</span></div></div>` : ''}
       <div style="display:flex;flex-direction:column;gap:6px">${rows}</div>
       ${done < total && !running ? `<button class="link" data-a="holdMark" data-i="${i}">${ic('check')} Marcar hecha sin cronómetro</button>` : ''}
@@ -627,6 +634,7 @@ function sectionLabel(i) {
   const c = cur(), n = c.steps.length;
   const s = c.steps[i];
   if (s.type === 'checklist') return s.title;
+  if (s.round) return `Vuelta ${s.round} de ${s.rounds} · ejercicio ${s.pos} de ${s.of}`;
   return `Parte principal · ${i} de ${n - 2}`;
 }
 
@@ -692,7 +700,7 @@ function listSheet() {
 // ---------- Resumen ----------
 function buildRecord() {
   const c = cur();
-  const entries = []; let tests = null;
+  let entries = []; let tests = null;
   c.steps.forEach((s, i) => {
     const lg = c.logs[i] || {};
     if ((s.type === 'strength' || s.type === 'bodyweight') && lg.sets?.length) {
@@ -718,6 +726,17 @@ function buildRecord() {
       s.fields.forEach((f) => { if (lg.values?.[f.k] !== undefined) tests[f.k] = lg.values[f.k]; });
     }
   });
+  // Circuito (Lourdes): cada ejercicio sale una vez por vuelta; se guarda como un solo ejercicio con todas sus series
+  if (c.steps.some((s) => s.round)) {
+    const merged = [];
+    for (const e of entries) {
+      const same = merged.find((m) => (e.key && m.key === e.key) || (!e.key && e.type === 'hold' && m.type === 'hold' && m.name === e.name));
+      if (!same) merged.push({ ...e, sets: e.sets ? [...e.sets] : e.sets, target: e.target ? { ...e.target } : e.target });
+      else if (e.sets) { same.sets.push(...e.sets); if (same.target) same.target.sets = (same.target.sets || 0) + (e.target?.sets || 1); }
+      else if (e.done) same.done = (same.done || 0) + e.done;
+    }
+    entries = merged;
+  }
   return { key: c.key, code: c.code, week: c.week, date: today(), title: c.title, startedAt: c.startedAt, finishedAt: Date.now(),
     entries, tests, note: c.note || '', exam: !!c.exam, deload: !!c.deload, short: !!c.short, re: !!c.re, rw: c.rw || 0,
     place: c.item?.place || null };
@@ -807,6 +826,11 @@ function phaseLine(info, fl) {
 
 // Selector de sitio: Gimnasio · Mancuernas · Sin material (fuerza) o Pista · Calle (correr)
 function placeSeg(item) {
+  if (flexP() && isSaludCode(item.code)) {
+    const on = !!state.settings.express;
+    return `<div class="seg" style="width:100%;margin-top:12px">${[[0, 'Normal'], [1, 'Exprés · 10 min']].map(([v, l]) =>
+      `<button style="flex:1;padding:7px 4px" class="${on === !!v ? 'on' : ''}" data-a="express" data-v="${v}">${l}</button>`).join('')}</div>`;
+  }
   if (item.place || lite()) return '';
   const k = isRun(item.code) ? 'run' : 'str';
   const cur0 = placeFor(state, item);
@@ -814,12 +838,18 @@ function placeSeg(item) {
     `<button style="flex:1;padding:7px 4px" class="${cur0 === v ? 'on' : ''}" data-a="place" data-k="${k}" data-v="${v}">${l}</button>`).join('')}</div>`;
 }
 
+// Circuito (Lourdes): "5 ejercicios · 2 vueltas" en vez de contar cada vuelta
+function blocksChip(def) {
+  const rounds = def.steps.find((s) => s.round)?.rounds;
+  if (rounds) return `${def.steps.filter((s) => s.round === 1).length} ejercicios · ${rounds} vuelta${rounds > 1 ? 's' : ''}`;
+  return `${def.steps.filter((s) => s.type !== 'checklist').length} ejercicios o bloques`;
+}
+
 function sessionCard(item, label, def) {
-  const steps = def.steps.filter((s) => s.type !== 'checklist').length;
   return `<div class="card pad">
     <div class="tag">${esc(label)}</div>
     <div class="h2" style="margin:6px 0 10px">${esc(def.title)}</div>
-    <div class="chips"><span class="chip">${def.minutes} min</span><span class="chip">${steps} ejercicios o bloques</span>${def.tests ? '<span class="chip acc">Pruebas</span>' : ''}${def.deload ? `<span class="chip acc">${sal() ? 'Semana suave' : 'Descarga'}</span>` : ''}${def.re ? '<span class="chip acc">Reenganche</span>' : ''}</div>
+    <div class="chips"><span class="chip">${def.minutes} min</span><span class="chip">${blocksChip(def)}</span>${def.tests ? '<span class="chip acc">Pruebas</span>' : ''}${def.deload ? `<span class="chip acc">${sal() ? 'Semana suave' : 'Descarga'}</span>` : ''}${def.re ? '<span class="chip acc">Reenganche</span>' : ''}</div>
     ${placeSeg(item)}
     <div class="btns" style="margin-top:14px">
       <button class="btn" data-a="start" ${itemAttrs(item)}>${ic('play')} Empezar</button>
@@ -854,7 +884,8 @@ function registro() {
   return `<div class="sec">Registro</div>
     <div class="stats3">
       <div class="card" style="padding:12px 4px"><div class="h2">${weekCount}<span class="muted">/${tg}</span></div><div class="muted small">Esta semana</div></div>
-      <div class="card" style="padding:12px 4px"><div class="h2">${streak}</div><div class="muted small">${streak === 1 ? 'Semana' : 'Semanas'} seguidas</div></div>
+      ${flexP() ? `<div class="card" style="padding:12px 4px"><div class="h2">${state.sessions.length}</div><div class="muted small">Sesiones en total</div></div>`
+    : `<div class="card" style="padding:12px 4px"><div class="h2">${streak}</div><div class="muted small">${streak === 1 ? 'Semana' : 'Semanas'} seguidas</div></div>`}
       <div class="card" style="padding:12px 4px"><div class="h2">${monthDays}</div><div class="muted small">Días este mes</div></div></div>
     <div class="card pad">
       <div class="row" style="margin-bottom:10px">
@@ -863,7 +894,7 @@ function registro() {
         <button data-a="cal" data-d="1" aria-label="Mes siguiente" ${ui.calMonth >= 0 ? 'disabled style="opacity:.25"' : ''}>${ic('right')}</button></div>
       <div class="cal">${cells.join('')}</div>
       <div class="row muted small" style="justify-content:flex-start;gap:16px;margin-top:10px">
-        <span><span class="lg tr"></span> Entreno</span><span><span class="lg mt"></span> ${sal() ? 'Paseo' : 'Partido'}</span></div></div>
+        <span><span class="lg tr"></span> Entreno</span>${flexP() ? '' : `<span><span class="lg mt"></span> ${sal() ? 'Paseo' : 'Partido'}</span>`}</div></div>
     <div class="muted small">Un día sin sesión guardada cuenta como día sin entrenar.</div>`;
 }
 
@@ -903,6 +934,7 @@ function backupBanner() {
 }
 
 function hoyView() {
+  if (flexP()) return hoyFlex();
   if (sal()) return hoySalud();
   const tp = todayPlan(state);
   const t = today();
@@ -1012,6 +1044,60 @@ function hoySalud() {
   return `<div class="screen">${parts.join('')}</div>`;
 }
 
+// ---------- Hoy y plan de Lourdes: sin obligaciones ----------
+function hoyFlex() {
+  const ft = flexToday(state);
+  const t = today();
+  const it = ft.item;
+  const def = sessionFor(state, it);
+  const parts = [];
+  if (state.current) {
+    parts.push(`<button class="banner" data-a="resume" style="border-color:var(--acc)"><span class="acc">${ic('play')}</span>
+      <span class="grow"><b style="font-weight:600;color:var(--text)">Sesión en curso</b><br>${esc(state.current.title)}</span>${ic('right')}</button>`);
+  }
+  const title = ft.doneToday.length ? 'Sesión de hoy hecha' : ft.n ? `Cuando puedas: ${KIND[it.code]}` : 'Tu primera sesión';
+  parts.push(`<div class="head"><div class="grow"><div class="muted">${niceDate(t)}</div><div class="title">${title}</div>
+    <div class="muted" style="margin-top:4px">Nivel ${ft.level} de ${LV_FLEX.length} · ${ft.n} sesion${ft.n === 1 ? '' : 'es'} hecha${ft.n === 1 ? '' : 's'}</div></div>${avatarBtn()}</div>
+    <div class="bar"><div style="width:${ft.toNext ? Math.max(3, ((FLEX_STEP - ft.toNext) / FLEX_STEP) * 100) : 100}%"></div></div>`);
+  const notes = [];
+  if (ft.back) notes.push(`Llevas ${ft.off} días sin entrenar: hoy, una sesión más suave para volver sin pasarte.`);
+  else if (ft.yesterday && !ft.doneToday.length) notes.push('Ayer entrenaste: si puedes, descansa hoy. Pero si hoy es tu día libre, adelante.');
+  if (it.tests && !ft.doneToday.length && !state.current) notes.push('En esta sesión haces también unas pruebas cortas para ver cómo mejoras.');
+  notes.forEach((n) => parts.push(`<div class="banner" style="cursor:default">${ic('bulb')}<span class="grow">${esc(n)}</span></div>`));
+  ft.doneToday.forEach((r) => parts.push(`<div class="card row"><div><div class="muted">Completada</div><div style="margin-top:2px">${esc(r.title)}</div></div><span class="acc">${ic('check')}</span></div>`));
+  if (!state.current) parts.push(sessionCard(it, ft.doneToday.length ? 'La próxima, cuando puedas' : 'Cuando puedas', def));
+  parts.push(`<div class="muted small">${ft.toNext ? `Te faltan ${ft.toNext} sesion${ft.toNext === 1 ? '' : 'es'} para subir de nivel. ` : ''}Lo ideal, 2 por semana; pero cada sesión cuenta.</div>`);
+  parts.push(registro(), backupBanner());
+  return `<div class="screen">${parts.join('')}</div>`;
+}
+
+function planFlex() {
+  const ft = flexToday(state);
+  const t = today();
+  const lv = LV_FLEX.map((l, k) => {
+    const n = k + 1, cur0 = n === ft.level;
+    const from = k * FLEX_STEP + 1;
+    const range = n === LV_FLEX.length ? `desde la sesión ${from}` : `sesiones ${from}-${from + FLEX_STEP - 1}`;
+    return `<div class="card ${cur0 ? 'acc-border' : ''}" style="padding:11px 14px${n < ft.level ? ';opacity:.7' : ''}">
+      <div class="row"><span style="${cur0 ? 'font-weight:600' : ''}">Nivel ${n} · ${range}</span><span class="${cur0 ? 'acc' : 'muted'} small">${cur0 ? 'Actual' : n < ft.level ? 'Hecho' : ''}</span></div>
+      <div class="muted small" style="margin-top:4px">${l.rounds} vueltas · piernas ${l.legs[0]}-${l.legs[1]} y el resto ${l.reps[0]}-${l.reps[1]} repeticiones · plancha ${l.plank} s · ~${l.minutes} min</div></div>`;
+  }).join('');
+  const row = (c) => {
+    const item = { ...ft.item, key: `${t}-${c}`, code: c, tests: false, express: false };
+    const def = sessionFor(state, item);
+    const names = def.steps.filter((s) => s.round === 1).map((s) => stepName(s)).join(' · ');
+    return `<button class="li" style="padding:10px 0" data-a="preview" ${itemAttrs(item)}>
+      <div class="grow"><div>${esc(def.title)}</div><div class="muted small">${esc(names)}</div></div>${ic('right')}</button>`;
+  };
+  return `<div class="screen">
+    <div class="title">Plan</div>
+    <div class="muted small">Sin días fijos ni obligaciones: entrenas cuando puedas, alternando la A y la B. Lo ideal, 2 por semana. Cada ${FLEX_STEP} sesiones subes de nivel, tardes lo que tardes.</div>
+    <div class="card" style="padding:4px 14px">${row('NA')}${row('NB')}</div>
+    ${lv}
+    <div class="muted small">Versión exprés: una sola vuelta, unos 10 minutos. Pruebas (plancha y, si quieres, la cintura): en la 1.ª sesión y cada 12.</div>
+  </div>`;
+}
+
 // ---------- Plan salud (Mari) ----------
 function planSalud() {
   const fl = sFlow(state);
@@ -1081,7 +1167,7 @@ function previewView() {
   const fl = curFlow();
   const canStart = !isDone(state, it.key) && !state.current && it.week === fl.pw && (it.code.startsWith('E') ? state.exam.active : (sal() || !state.exam.active) && fl.rw === (it.rw || 0));
   return `<div class="screen">
-    <div class="top"><button data-a="back" aria-label="Volver">${ic('left')}</button><span>${esc(def.exam ? 'Modo exámenes' : it.rw ? phaseLine(info, { rw: it.rw }) : phaseLine(info))}</span><span style="width:20px"></span></div>
+    <div class="top"><button data-a="back" aria-label="Volver">${ic('left')}</button><span>${esc(flexP() ? `Nivel ${it.level || 1}` : def.exam ? 'Modo exámenes' : it.rw ? phaseLine(info, { rw: it.rw }) : phaseLine(info))}</span><span style="width:20px"></span></div>
     <div><div class="muted">${esc(def.subtitle || '')}</div><div class="title">${esc(def.title)}</div>
       <div class="chips" style="margin-top:10px"><span class="chip">${def.minutes} min</span>${def.tests ? '<span class="chip acc">Pruebas</span>' : ''}${def.deload ? `<span class="chip acc">${sal() ? 'Semana suave' : 'Descarga'}</span>` : ''}${def.re ? '<span class="chip acc">Reenganche</span>' : ''}</div>
       ${state.current ? '' : placeSeg(it)}</div>
@@ -1104,6 +1190,7 @@ function shortPhase(wi) {
 }
 
 function planView() {
+  if (flexP()) return planFlex();
   if (sal()) return planSalud();
   const fl = flow(state);
   const w = fl.rw ? fl.retTarget : fl.pw;
@@ -1180,7 +1267,12 @@ function progresoView() {
   const keys = Object.keys(EX).filter((k) => ofPlan(k) && !EX[k].bodyweight && history(state, k).some((e) => e.sets.some((x) => x.kg > 0)));
   const tests = testResults(state);
   let body = '';
-  if (!keys.length) {
+  if (flexP()) {
+    const ft = flexToday(state);
+    body = `<div class="stats2"><div class="card"><div class="muted small">Sesiones hechas</div><div class="h2" style="font-size:22px">${ft.n}</div></div>
+      <div class="card"><div class="muted small">Nivel</div><div class="h2" style="font-size:22px">${ft.level} de ${LV_FLEX.length}</div>
+      <div class="muted small">${ft.toNext ? `Te faltan ${ft.toNext} para el siguiente` : 'El nivel más alto'}</div></div></div>`;
+  } else if (!keys.length) {
     body = `<div class="card empty">Aquí verás tu progreso cuando completes tu primera sesión de fuerza.</div>`;
   } else {
     const key = keys.includes(ui.progressKey) ? ui.progressKey : keys[0];
@@ -1233,18 +1325,18 @@ function ajustesView() {
     </div>
     <div class="sec">Plan</div>
     <div class="list">
-      <div class="li"><div class="grow"><div>Semana del plan</div><div class="muted small">${esc(phaseLine(wInfo(fl.pw), fl))}. Cámbiala solo si no cuadra</div></div>
+      ${flexP() ? `<div class="li"><div class="grow"><div>Tu plan</div><div class="muted small">Sin días fijos ni obligaciones: lo ideal, 2 sesiones por semana. Cada ${FLEX_STEP} sesiones subes de nivel</div></div></div>` : `<div class="li"><div class="grow"><div>Semana del plan</div><div class="muted small">${esc(phaseLine(wInfo(fl.pw), fl))}. Cámbiala solo si no cuadra</div></div>
         <div class="stp" style="width:118px;height:42px"><button data-a="pw" data-d="-1" style="height:42px" aria-label="Semana anterior">${ic('minus')}</button>
         <span style="flex:1;text-align:center;font-weight:600">${wInfo(fl.pw).cw}</span>
-        <button data-a="pw" data-d="1" style="height:42px" aria-label="Semana siguiente">${ic('plus')}</button></div></div>
-      ${sal() ? `<div class="li"><div class="grow"><div>Objetivo semanal</div><div class="muted small">${lite() ? '2 sesiones de fuerza (una 3.ª con Mari, si te apetece). Andar, cada día' : `${targetSalud()} sesiones de fuerza. Los demás días, caminar`}</div></div></div>`
+        <button data-a="pw" data-d="1" style="height:42px" aria-label="Semana siguiente">${ic('plus')}</button></div></div>`}
+      ${flexP() ? '' : sal() ? `<div class="li"><div class="grow"><div>Objetivo semanal</div><div class="muted small">${lite() ? '2 sesiones de fuerza (una 3.ª con Mari, si te apetece). Andar, cada día' : `${targetSalud()} sesiones de fuerza. Los demás días, caminar`}</div></div></div>`
     : `<div class="li"><div class="grow"><div>Objetivo semanal</div><div class="muted small">${TARGET} sesiones. Con las ${TARGET} hechas, la app te ofrece una 5.ª opcional</div></div></div>
       <div class="li"><div class="grow"><div>Modo exámenes</div><div class="muted small">${state.exam.active ? 'Activo desde el ' + niceDate(state.exam.since, false) : 'Pone el plan en pausa'}</div></div>${sw(state.exam.active, 'exam')}</div>`}
     </div>
     ${sal() ? `<div class="sec">Ayuda</div>
     <div class="list">
       <button class="li" data-a="introAgain"><span>Cómo funciona la app</span>${ic('right')}</button>
-      <button class="li" data-a="dicOpen"><div class="grow"><div>Diccionario y consejos</div><div class="muted small">${lite() ? 'Serie, repetición, semana suave…' : 'Serie, margen, semana suave…'} explicado con sencillez</div></div>${ic('book')}</button>
+      <button class="li" data-a="dicOpen"><div class="grow"><div>Diccionario y consejos</div><div class="muted small">${flexP() ? 'Vuelta, nivel, versión exprés…' : lite() ? 'Serie, repetición, semana suave…' : 'Serie, margen, semana suave…'} explicado con sencillez</div></div>${ic('book')}</button>
     </div>` : ''}
     <div class="sec">Ejercicios</div>
     <div class="list">
@@ -1388,11 +1480,12 @@ function render() {
 
 // ---------- Acciones ----------
 function itemFrom(d) {
-  return { key: d.key, code: d.code, week: Number(d.week), date: d.date, short: d.short === '1', re: d.re === '1', rw: Number(d.rw || 0), tests: d.tests === '1' };
+  return { key: d.key, code: d.code, week: Number(d.week), date: d.date, short: d.short === '1', re: d.re === '1', rw: Number(d.rw || 0), tests: d.tests === '1',
+    level: Number(d.level || 0) || undefined, back: d.back === '1', express: d.express === '1' };
 }
 // Atributos de un botón que abre o empieza una sesión
 function itemAttrs(it) {
-  return `data-key="${it.key}" data-code="${it.code}" data-week="${it.week}" data-date="${it.date}" data-short="${it.short ? 1 : 0}" data-re="${it.re ? 1 : 0}" data-rw="${it.rw || 0}" data-tests="${it.tests ? 1 : 0}"`;
+  return `data-key="${it.key}" data-code="${it.code}" data-week="${it.week}" data-date="${it.date}" data-short="${it.short ? 1 : 0}" data-re="${it.re ? 1 : 0}" data-rw="${it.rw || 0}" data-tests="${it.tests ? 1 : 0}" data-level="${it.level || 0}" data-back="${it.back ? 1 : 0}" data-express="${it.express ? 1 : 0}"`;
 }
 
 function askExit() {
@@ -1503,6 +1596,11 @@ const A = {
   dlgCancel: () => { ui.dialog = null; render(); },
   toastAct: () => { const t = ui.toast; ui.toast = null; t?.onAction?.(); render(); },
 
+  express: (d) => {
+    state.settings.express = d.v === '1';
+    if (ui.preview) ui.preview = flexToday(state).item;
+    commit();
+  },
   place: (d) => {
     if (d.k === 'run') state.settings.placeRun = d.v; else state.settings.placeStrength = d.v;
     commit();
@@ -1627,7 +1725,7 @@ function finishHold(i) {
   c.hold = null;
   buzz([400, 150, 400]);
   const total = totalOf(s);
-  if (lg.done < total && !(s.side && lg.done % 2 === 1)) startRest(s.rest, `Descanso · ${s.rest} s`);
+  if ((lg.done < total || s.round) && !(s.side && lg.done % 2 === 1)) startRest(s.rest, `Descanso · ${s.rest} s`);
   commit();
 }
 
