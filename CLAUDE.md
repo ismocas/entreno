@@ -58,6 +58,11 @@ JavaScript puro con módulos ES, **sin herramientas de compilación** (no hay np
 | `manifest.webmanifest` | Datos de la app instalable |
 | `icons/kleos-*.png`, `icons/kleos.svg` | Iconos |
 
+Felicitación (desde `entreno-v19`, todos los perfiles): al pulsar «Guardar y salir» sale una ventana con confeti (~2 s, color del perfil)
+y un mensaje (primera sesión, sube de nivel, vuelta tras 7 días o más, semana completada, ha mejorado o ánimo), minutos, ejercicios
+y series (vueltas en el circuito), cómo va la semana (o el nivel) y hasta 4 mejoras frente a la última vez: más peso, más repeticiones
+con el mismo peso, mejor marca (solo plan de rendimiento) y pruebas. Está en `celebration()` y `confetti()` de `js/app.js`.
+
 Calentamiento y estiramientos (desde `entreno-v14`, los dos perfiles): lo que va por tiempo ("30 s", "30 s por lado", "5 min")
 lleva cuenta atrás (`itemTime()` en `js/app.js`). En "por lado" se pulsa una vez por cada lado y se marca solo al acabar.
 
