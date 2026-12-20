@@ -4,7 +4,7 @@ import {
   today, parseDate, fmtDate, addDays, niceDate, planWeek, sessionFor, isDone, flow, weekStart, shiftDate, trainingDates,
   isPlanRec, weekStreak, matchOn, TARGET, placeFor,
   setExamMode, incrementFor, suggest, history, flexLevel, FLEX_LEVELS, pullTarget, negativesFor, exerciseStats,
-  testResults, dropPct, todayPlan, mondayOf,
+  testResults, dropPct, todayPlan, mondayOf, e1rm,
 } from './engine.js';
 import { load, save, askPersist, exportFile, parseImport, PROFILES, lastProfile, setLastProfile, useProfile, peekProfile } from './storage.js';
 import { techFor, howFor, NOTE_STRENGTH, NOTE_POWER, techSalud, videoHow, searchVideo } from './tech.js';
@@ -49,6 +49,7 @@ const P = {
   sliders: '<path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h11M19 18h1"/><circle cx="14" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
   play: '<path d="M7 4v16l13-8z"/>',
   check: '<path d="M5 12l5 5L20 7"/>',
+  rise: '<path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/>',
   x: '<path d="M18 6L6 18M6 6l12 12"/>',
   right: '<path d="M9 6l6 6-6 6"/>', left: '<path d="M15 6l-6 6 6 6"/>', down: '<path d="M6 9l6 6 6-6"/>', up: '<path d="M6 15l6-6 6 6"/>',
   list: '<path d="M9 6h11M9 12h11M9 18h11M5 6v.01M5 12v.01M5 18v.01"/>',
@@ -1541,9 +1542,151 @@ function render() {
   if (ui.dic) html += dicSheet();
   html += matchHtml();
   html += dialogHtml();
+  html += celeHtml();
   root.innerHTML = activeProfile()?.masc && !ui.profiles ? masc(html) : html;
 
   if (ui.view === 'session') lockOn(); else lockOff();
+}
+
+// ---------- Felicitación al guardar una sesión ----------
+// Lo que hace falta saber de antes de guardar: última vez de cada ejercicio, mejores marcas y pruebas anteriores
+function celebrateBefore(rec) {
+  const c = cur();
+  const last = {}, best = {};
+  for (const e of rec.entries) {
+    if (!e.key || !e.sets) continue;
+    const h = history(state, e.key);
+    last[e.key] = h[h.length - 1] || null;
+    const pts = exerciseStats(state, e.key).points;
+    best[e.key] = pts.length ? Math.max(...pts.map((x) => x.e1rm)) : null;
+  }
+  // Días sin entrenar antes de hoy: 7 o más cuenta como vuelta
+  const lastDay = state.sessions.map((r) => r.date).filter((d) => d < rec.date).sort().pop();
+  const daysOff = lastDay ? Math.round((parseDate(rec.date) - parseDate(lastDay)) / 864e5) - 1 : 0;
+  const prevTests = {};
+  for (const t of testResults(state)) for (const [k, v] of Object.entries(t)) if (k !== 'date' && typeof v === 'number') prevTests[k] = v;
+  return { first: !state.sessions.length, last, best, prevTests, flex: flexP() ? flexToday(state) : null,
+    rounds: c.steps.some((x) => x.round) ? Math.max(...c.steps.map((x) => x.rounds || 0)) : 0, back: daysOff >= 7 };
+}
+
+const TEST_LABEL = { chair: ['Silla en 30 s', ' veces', 1], plank: ['Plancha', ' s', 1], balR: ['Equilibrio (derecha)', ' s', 1],
+  balL: ['Equilibrio (izquierda)', ' s', 1], waist: ['Cintura', ' cm', -1], sprint30: ['Sprint 30 m', ' s', -1], agility: ['5-10-5', ' s', -1] };
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const sumReps = (sets, kg) => sets.filter((x) => kg === undefined || (x.kg || 0) === kg).reduce((a, x) => a + (x.reps || 0), 0);
+
+// Qué ha mejorado respecto a la última vez (como mucho 4, lo más importante primero)
+function improvements(rec, before) {
+  const out = [];
+  for (const e of rec.entries) {
+    if (!e.key || !e.sets?.length) continue;
+    const prev = before.last[e.key];
+    const name = EX[e.key]?.name || (e.key === 'dominadas' ? 'Dominadas' : e.key);
+    const kg = Math.max(...e.sets.map((x) => x.kg || 0));
+    if (!prev) continue;
+    const pkg = Math.max(...prev.sets.map((x) => x.kg || 0));
+    if (!sal() && kg > 0 && before.best[e.key] !== null) {
+      const top = Math.max(...e.sets.filter((x) => x.kg > 0).map((x) => e1rm(x.kg, x.reps, x.rir)));
+      if (top > before.best[e.key] * 1.005) { out.push({ score: 4, text: `¡Tu mejor marca en ${name.toLowerCase()}!`, sub: `${kgf(kg)} kg` }); continue; }
+    }
+    if (kg > pkg) out.push({ score: 3, text: name, sub: `${pkg > 0 ? kgf(pkg) + ' kg' : 'sin peso'} → ${kgf(kg)} kg` });
+    else if (kg === pkg && (e.level || 0) === (prev.level || 0) && e.sets.length >= prev.sets.length) {
+      const a = sumReps(prev.sets, kg > 0 ? kg : undefined), b = sumReps(e.sets, kg > 0 ? kg : undefined);
+      if (b > a) out.push({ score: 2, text: name, sub: `${a} → ${b} repeticiones en total` });
+    }
+  }
+  for (const [k, v] of Object.entries(rec.tests || {})) {
+    const lb = TEST_LABEL[k], pv = before.prevTests[k];
+    if (!lb || typeof v !== 'number' || pv === undefined || !v) continue;
+    if ((v - pv) * lb[2] > 0) out.push({ score: 3.5, text: lb[0], sub: `${k === 'sprint30' || k === 'agility' ? secf(pv) : pv}${lb[1]} → ${k === 'sprint30' || k === 'agility' ? secf(v) : v}${lb[1]}` });
+  }
+  return out.sort((a, b) => b.score - a.score).slice(0, 4);
+}
+
+function celebration(rec, before) {
+  const name = activeProfile()?.name || '';
+  const imp = improvements(rec, before);
+  let sets = 0;
+  rec.entries.forEach((e) => { if (e.sets) sets += e.sets.length; else if (e.done) sets += e.done; else if (e.times) sets += e.times.length; });
+  const mins = Math.max(1, Math.round((rec.finishedAt - rec.startedAt) / 60000));
+  const stats = [[mins, mins === 1 ? 'minuto' : 'minutos'], [rec.entries.filter((e) => e.key || e.type).length, rec.entries.length === 1 ? 'ejercicio' : 'ejercicios'],
+    before.rounds ? [before.rounds, 'vueltas'] : [sets, 'series']].filter(([n], k) => !k || n > 0);
+  // Cómo va la semana (o el nivel, en el plan de Lourdes)
+  let line = '', title, msg;
+  const t = today(), ws = weekStart(t), tg = target();
+  const wc = state.sessions.filter((x) => x.date >= ws && x.date <= t).length;
+  let levelUp = null;
+  if (before.flex) {
+    const ft = flexToday(state);
+    if (ft.level > before.flex.level) levelUp = ft.level;
+    line = ft.toNext ? `Te ${ft.toNext === 1 ? 'falta 1 sesión' : `faltan ${ft.toNext} sesiones`} para subir de nivel` : 'Estás en el nivel más alto';
+  } else {
+    const st = weekStreak(state, t);
+    line = `${wc} de ${tg} esta semana${st >= 2 ? ` · ${st} semanas seguidas` : ''}`;
+  }
+  const S = sal();
+  if (before.first) { title = `¡Primera sesión hecha, ${name}!`; msg = 'Lo más difícil era empezar, y ya lo has hecho.'; }
+  else if (levelUp) {
+    const a = LV_FLEX[levelUp - 2], b = LV_FLEX[levelUp - 1];
+    title = `¡Subes de nivel, ${name}!`; msg = `Desde la próxima sesión, ${b.rounds > a.rounds ? `${b.rounds} vueltas` : 'más repeticiones'}. Se nota lo que has avanzado.`;
+  } else if (before.back) { title = `¡Has vuelto, ${name}!`; msg = 'Volver es lo más importante. Poco a poco, todo vuelve.'; }
+  else if (!before.flex && wc === tg) { title = '¡Semana completada!'; msg = `Has hecho tus ${tg} sesiones de esta semana.${S ? ' ¡Muy bien!' : ' Así se construye el progreso.'}`; }
+  else if (imp.length) {
+    title = pick([`¡Bien hecho, ${name}!`, `¡Enhorabuena, ${name}!`, '¡Sesión completada!']);
+    msg = pick(S ? ['Hoy lo has hecho mejor que la última vez.', 'Se nota todo lo que has trabajado.', 'Cada día un poco mejor. ¡Así se hace!']
+      : ['Hoy has sido más fuerte que la última vez.', 'Se nota el trabajo de estas semanas.', 'Progreso real: sigue así.']);
+  } else {
+    title = pick([`¡Bien hecho, ${name}!`, '¡Sesión completada!', `¡Otra más, ${name}!`]);
+    msg = pick(S ? ['No todos los días se mejora; lo importante es hacerlo.', 'La constancia es lo que da resultados.', 'Hoy has cuidado de tu cuerpo. ¡Muy bien!']
+      : ['No todos los días se sube; lo que cuenta es venir.', 'La constancia es lo que da resultados.', 'Trabajo hecho. Ahora, a recuperar.']);
+  }
+  return { title, msg, stats, line, imp, fresh: true };
+}
+
+function celeHtml() {
+  const c = ui.cele;
+  if (!c || ui.profiles) return '';
+  const anim = c.fresh ? ' anim' : ''; c.fresh = false; // la animación de entrada, solo la primera vez
+  return `<div class="overlay center cele-ov${anim}"><div class="dialog cele${anim}">
+    <div class="cele-ic">${ic('check')}</div>
+    <div style="text-align:center"><div class="h2" style="font-size:22px">${esc(c.title)}</div><div class="muted" style="margin-top:6px;font-size:15px">${esc(c.msg)}</div></div>
+    <div class="cele-stats" style="grid-template-columns:repeat(${c.stats.length},1fr)">${c.stats.map(([n, l]) => `<div><b>${n}</b><span>${l}</span></div>`).join('')}</div>
+    <div class="muted small" style="text-align:center">${esc(c.line)}</div>
+    ${c.imp.length ? `<div><div class="sec" style="margin:0 0 6px">Has mejorado</div><div class="list">${c.imp.map((x) => `<div class="li"><span class="acc" style="flex:none">${ic('rise')}</span>
+      <div class="grow"><div>${esc(x.text)}</div><div class="muted small">${esc(x.sub)}</div></div></div>`).join('')}</div></div>` : ''}
+    <button class="btn" data-a="celeClose">¡Hecho!</button></div></div>`;
+}
+
+// Confeti por toda la pantalla durante unos 2 segundos, con el color del perfil
+let confettiRaf = null;
+function stopConfetti() { if (confettiRaf) cancelAnimationFrame(confettiRaf); confettiRaf = null; document.getElementById('confetti')?.remove(); }
+function confetti() {
+  stopConfetti();
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  const cv = document.createElement('canvas'); cv.id = 'confetti'; document.body.appendChild(cv);
+  const dpr = Math.min(2, window.devicePixelRatio || 1), W = window.innerWidth, H = window.innerHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext('2d'); if (!g) { cv.remove(); return; }
+  g.scale(dpr, dpr);
+  const acc = getComputedStyle(document.documentElement).getPropertyValue('--acc').trim() || DEFAULT_ACCENT;
+  const cols = [acc, acc, '#F2C94C', '#5B9BF0', '#6CC27A', '#E879A6', '#FFFFFF'];
+  const ps = Array.from({ length: 140 }, () => ({
+    x: Math.random() * W, y: -20 - Math.random() * H * 0.6, vx: (Math.random() - 0.5) * 3, vy: 2.5 + Math.random() * 4,
+    w: 6 + Math.random() * 6, h: 8 + Math.random() * 8, r: Math.random() * 6.3, vr: (Math.random() - 0.5) * 0.3, c: pick(cols), sh: Math.random() < 0.3,
+  }));
+  const t0 = performance.now(), DUR = 2300;
+  const frame = (now) => {
+    const el = now - t0;
+    g.clearRect(0, 0, W, H);
+    g.globalAlpha = el > DUR - 500 ? Math.max(0, (DUR - el) / 500) : 1;
+    for (const p of ps) {
+      p.x += p.vx; p.y += p.vy; p.vy += 0.05; p.r += p.vr; p.vx *= 0.995;
+      g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.fillStyle = p.c;
+      if (p.sh) { g.beginPath(); g.arc(0, 0, p.w / 2, 0, 6.3); g.fill(); } else g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.r)));
+      g.restore();
+    }
+    if (el < DUR) confettiRaf = requestAnimationFrame(frame); else stopConfetti();
+  };
+  confettiRaf = requestAnimationFrame(frame);
 }
 
 // ---------- Acciones ----------
@@ -1581,10 +1724,14 @@ const A = {
   backToSession: () => { ui.view = 'session'; render(); },
   saveSession: () => {
     const rec = buildRecord();
+    const before = celebrateBefore(rec);
     state.sessions.push(rec);
+    ui.cele = celebration(rec, before);
     state.current = null; ui.view = null; ui.tab = 'hoy';
-    commit(); window.scrollTo(0, 0); toast('Sesión guardada');
+    commit(); window.scrollTo(0, 0);
+    confetti(); buzz([80, 60, 80]);
   },
+  celeClose: () => { ui.cele = null; stopConfetti(); render(); },
 
   how: (d) => { ui.how[d.k] = !ui.how[d.k]; render(); },
   techToggle: () => { state.settings.techOpen = state.settings.techOpen === false; commit(); },

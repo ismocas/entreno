@@ -1,6 +1,6 @@
 // Service worker: guarda la app en el móvil para que funcione sin conexión.
 // Al cambiar cualquier archivo de la app, sube el número de versión.
-const VERSION = 'entreno-v18';
+const VERSION = 'entreno-v19';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/styles.css',
   'js/app.js', 'js/plan.js', 'js/engine.js', 'js/storage.js', 'js/tech.js', 'js/salud.js', 'js/theme.js',
