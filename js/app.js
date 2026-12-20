@@ -8,17 +8,24 @@ import {
 } from './engine.js';
 import { load, save, askPersist, exportFile, parseImport, PROFILES, lastProfile, setLastProfile, useProfile, peekProfile } from './storage.js';
 import { techFor, howFor, NOTE_STRENGTH, NOTE_POWER, techSalud, videoHow, searchVideo } from './tech.js';
-import { PLACES_SALUD, TARGET_SALUD, weekInfo as sWeekInfo, flow as sFlow, todayPlan as sTodayPlan, stepsGoal, isTestWeek as sIsTestWeek, INTRO, GLOSARIO, PAUTAS, MARGIN, marginLabel } from './salud.js';
+import { PLACES_SALUD, targetSalud, weekInfo as sWeekInfo, flow as sFlow, todayPlan as sTodayPlan, stepsGoal, walkMinutes, isTestWeek as sIsTestWeek,
+  intro, glosario, PAUTAS, MARGIN, marginLabel, setVariant, isLite, isSaludCode } from './salud.js';
 
 // Perfiles: cada uno con su plan y sus datos. La app abre el último perfil usado.
 let activeId = lastProfile();
 const activeProfile = () => PROFILES.find((p) => p.id === activeId) || null;
 let state = activeProfile() ? useProfile(activeProfile()) : load();
+setVariant(activeProfile()?.variant);
 // Plan del perfil activo: kleos (rendimiento) o salud (Mari)
 const sal = () => activeProfile()?.plan === 'salud';
 const curFlow = () => (sal() ? sFlow(state) : flow(state));
 const wInfo = (w) => (sal() ? sWeekInfo(w) : weekInfo(w));
-const target = () => (sal() ? TARGET_SALUD : TARGET);
+const target = () => (sal() ? targetSalud() : TARGET);
+const lite = () => sal() && isLite();
+// Papá: los textos del plan salud están en femenino; se pasan a masculino al pintar la pantalla
+const MASC = [['Press militar sentada', 'Press militar sentado'], ['Tumbada', 'Tumbado'], ['tumbada', 'tumbado'],
+  ['Sentada', 'Sentado'], ['sentada', 'sentado'], ['quedarte corta', 'quedarte corto']];
+const masc = (html) => MASC.reduce((h, [a, b]) => h.split(a).join(b), html);
 const ofPlan = (k) => (EX[k]?.plan === 'salud') === sal();
 const ui = { how: {}, tab: 'hoy', view: null, sub: null, preview: null, showList: false, editSet: null, openWeek: null,
   progressKey: null, dialog: null, toast: null, match: null, calMonth: 0, profiles: !activeProfile(), dic: false, intro: false };
@@ -60,7 +67,7 @@ const P = {
 const ic = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
 
 const KIND = { L: 'piernas', X: 'tren superior', J: 'velocidad y sprints', V: 'carrera aeróbica', S: 'cuerpo completo', T: 'tests',
-  A: 'cuerpo completo A', B: 'cuerpo completo B', MA: 'la sesión A', MB: 'la sesión B' };
+  A: 'cuerpo completo A', B: 'cuerpo completo B', MA: 'la sesión A', MB: 'la sesión B', PA: 'la sesión A', PB: 'la sesión B' };
 const SPORT = { futbol: 'Fútbol', padel: 'Pádel' };
 
 function buzz(pattern) {
@@ -296,7 +303,7 @@ function techCardSalud(s) {
     ${open ? `<ol>${t.steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>
       ${row('Dónde lo notas', t.feel)}${row('Cuidado con', t.care)}${row('Más fácil', t.easier)}
       <a class="ghost" href="${vid}" target="_blank" rel="noopener" style="margin-top:14px">${ic('play')} ${t.video ? 'Ver vídeo' : 'Buscar un vídeo'}</a>
-      ${['strength', 'bodyweight'].includes(s.type) ? '<div class="muted small" style="margin-top:12px">Las últimas repeticiones cuestan más: es normal. Para cuando te quede el margen que marca la app.</div>' : ''}` : ''}
+      ${['strength', 'bodyweight'].includes(s.type) ? `<div class="muted small" style="margin-top:12px">Las últimas repeticiones cuestan más: es normal. ${lite() ? 'Para cuando notes que te quedan 2 o 3 más.' : 'Para cuando te quede el margen que marca la app.'}</div>` : ''}` : ''}
   </div>`;
 }
 
@@ -362,7 +369,7 @@ function friendlyReason(sug) {
   if (!sug) return '';
   if (sug.bw) return 'Si te resulta fácil, ponle una mancuerna en la mano contraria a la pierna de apoyo';
   const r = sug.reason || '';
-  if (sug.trend === 'new') return 'Primera vez: elige un peso con el que puedas hacer 15 repeticiones con margen. Mejor quedarte corta que pasarte';
+  if (sug.trend === 'new') return `Primera vez: elige un peso con el que puedas hacer 15 repeticiones ${lite() ? 'sin llegar al límite' : 'con margen'}. Mejor quedarte corta que pasarte`;
   if (r.startsWith('Vuelves')) return r.replace(/: −(\d+) %/, ': empieza con un poco menos de peso (−$1 %)');
   if (r.startsWith('Descarga')) return 'Semana suave: el mismo peso, sin apurar';
   const top = sug.last?.target?.repMax || 15;
@@ -396,7 +403,8 @@ R.strength = (s, i, lg) => {
           <div class="big" style="margin-top:2px">${!kg && ex.optKg ? '<span style="font-size:22px">Sin peso</span>' : kg ? kgf(kg) + ' <small>kg' + (ex.equip === 'mancuernas' ? ' por mano' : '') + '</small>' : `<span style="font-size:22px">${sal() ? 'Elige un peso' : 'Elige peso'}</span>`}</div></div>
         <div style="text-align:right"><div class="muted">Última vez</div><div class="small" style="margin-top:4px;color:var(--text2)">${esc(s.lastText || 'Primera sesión')}</div></div>
       </div>
-      <div class="row" style="margin-top:10px"><span class="muted small">${esc(sal() ? friendlyReason(s.sug) : s.sug?.reason || '')}</span>${trendChip(s.sug)}</div></div>
+      <div class="row" style="margin-top:10px"><span class="muted small">${esc(sal() ? friendlyReason(s.sug) : s.sug?.reason || '')}</span>${trendChip(s.sug)}</div>
+      ${lite() ? '<div class="small acc" style="margin-top:8px">Para cuando notes que te quedan 2 o 3 más</div>' : ''}</div>
       ${html}${restCard()}${noteCard(s)}${hurtLink(i)}
       ${s.swap ? `<button class="link" data-a="swap" data-i="${i}">${ic('swap')} Cambiar por ${esc(EX[s.swap].name.toLowerCase())}</button>` : ''}`,
     primary: setsPrimary(s, i, lg, active),
@@ -519,7 +527,7 @@ R.measure = (s, i, lg) => {
   let timer = '';
   if (s.timer === 'down') {
     const rem = mt ? Math.max(0, s.sec - elapsed) : s.sec;
-    timer = `<div class="card" style="text-align:center;padding:20px 14px"><div class="muted">${mt ? '¡Vamos! Cuenta cada vez que te levantas' : 'Cuando estés lista, pulsa Empezar'}</div>
+    timer = `<div class="card" style="text-align:center;padding:20px 14px"><div class="muted">${mt ? '¡Vamos! Cuenta cada vez que te levantas' : 'Cuando quieras, pulsa Empezar'}</div>
       <div class="clock" style="margin-top:6px"><span data-mt>${Math.ceil(rem)}</span><span style="font-size:20px;color:var(--muted)"> s</span></div>
       ${mt ? `<button class="link" data-a="mCancel">${ic('x')} Cancelar</button>` : `<button class="btn" data-a="mStart" data-i="${i}" data-f="${s.fields[0].k}">${ic('play')} Empezar ${s.sec} s</button>`}</div>`;
   } else if (mt) {
@@ -533,7 +541,7 @@ R.measure = (s, i, lg) => {
       <input data-input="measure" data-i="${i}" data-f="${f.k}" inputmode="numeric" value="${vals[f.k] ?? ''}" aria-label="${esc(f.label)}">
       <button data-a="mStp" data-i="${i}" data-f="${f.k}" data-d="1" style="height:42px" aria-label="Más">${ic('plus')}</button></div></div>`).join('');
   return {
-    chips: ['Prueba', 'Para ver tu progreso'],
+    chips: s.optional ? ['Prueba opcional', 'Para ver tu progreso'] : ['Prueba', 'Para ver tu progreso'],
     body: `${noteCard(s)}${timer}<div class="list">${rows}</div>
       ${lg.done ? `<div class="card row"><span>Resultado guardado</span><span class="acc">${ic('check')}</span></div><button class="link" data-a="mRedo" data-i="${i}">${ic('undo')} Cambiar resultado</button>` : ''}`,
     primary: lg.done || mt ? null : `<button class="btn" data-a="mSave" data-i="${i}">Guardar resultado</button>`,
@@ -781,6 +789,7 @@ function testLine(t) {
   if (t.chair !== undefined) out.push(`Silla: ${t.chair} veces`);
   if (t.plank !== undefined) out.push(`Plancha: ${t.plank} s`);
   if (t.balR !== undefined || t.balL !== undefined) out.push(`Equilibrio: ${t.balR ?? '—'} s / ${t.balL ?? '—'} s`);
+  if (t.waist !== undefined) out.push(`Cintura: ${t.waist} cm`);
   if (t.sprint30) out.push(`Sprint 30 m: ${secf(t.sprint30)} s`);
   if (t.agility) out.push(`5-10-5: ${secf(t.agility)} s`);
   if (t.rsaDrop !== undefined && t.rsaDrop !== null) out.push(`Caída 6 × 30 m: ${pct(t.rsaDrop)}`);
@@ -798,7 +807,7 @@ function phaseLine(info, fl) {
 
 // Selector de sitio: Gimnasio · Mancuernas · Sin material (fuerza) o Pista · Calle (correr)
 function placeSeg(item) {
-  if (item.place) return '';
+  if (item.place || lite()) return '';
   const k = isRun(item.code) ? 'run' : 'str';
   const cur0 = placeFor(state, item);
   return `<div class="seg" style="width:100%;margin-top:12px">${(sal() ? PLACES_SALUD : PLACES[k]).map(([v, l]) =>
@@ -952,11 +961,13 @@ const fmtSteps = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 function walkCard(tp, label) {
   return `<div class="card pad">
     <div class="tag">${esc(label)}</div>
-    <div class="h2" style="margin:6px 0 4px">Caminar · mínimo ${fmtSteps(tp.steps)} pasos</div>
-    <div class="muted small">A buen ritmo: que respires algo más rápido pero puedas hablar. Mira los pasos en el móvil o el reloj.</div>
+    ${lite() ? `<div class="h2" style="margin:6px 0 4px">Andar · ${tp.minutes} minutos</div>
+    <div class="muted small">A buen ritmo: que respires algo más rápido pero puedas hablar. Puede ser de una vez o en dos paseos.</div>`
+    : `<div class="h2" style="margin:6px 0 4px">Caminar · mínimo ${fmtSteps(tp.steps)} pasos</div>
+    <div class="muted small">A buen ritmo: que respires algo más rápido pero puedas hablar. Mira los pasos en el móvil o el reloj.</div>`}
     ${tp.walkedToday
       ? `<div class="row" style="margin-top:14px"><span class="acc" style="display:flex;gap:6px;align-items:center">${ic('check')} Hecho hoy</span><button class="link" data-a="walkUndo" style="padding:0;color:var(--muted)">Deshacer</button></div>`
-      : `<button class="btn" data-a="walkDone" style="margin-top:14px">${ic('check')} Ya he caminado hoy</button>`}
+      : `<button class="btn" data-a="walkDone" style="margin-top:14px">${ic('check')} ${lite() ? 'He andado hoy' : 'Ya he caminado hoy'}</button>`}
   </div>`;
 }
 
@@ -970,7 +981,7 @@ function hoySalud() {
     parts.push(`<button class="banner" data-a="resume" style="border-color:var(--acc)"><span class="acc">${ic('play')}</span>
       <span class="grow"><b style="font-weight:600;color:var(--text)">Sesión en curso</b><br>${esc(state.current.title)}</span>${ic('right')}</button>`);
   }
-  const titles = { train: `Hoy toca ${KIND[it.code]}`, rest: 'Hoy toca caminar', complete: 'Semana completada', done: 'Sesión de hoy hecha' };
+  const titles = { train: `Hoy toca ${KIND[it.code]}`, rest: lite() ? 'Hoy toca andar' : 'Hoy toca caminar', complete: lite() ? 'Objetivo cumplido' : 'Semana completada', done: 'Sesión de hoy hecha' };
   parts.push(`<div class="head"><div class="grow"><div class="muted">${niceDate(t)}</div><div class="title">${titles[tp.status]}</div>
     <div class="muted" style="margin-top:4px">${phaseLine(tp.info, tp.fl)}</div></div>${avatarBtn()}</div>
     <div class="bar"><div style="width:${Math.max(3, ((tp.fl.rw ? 0 : tp.info.cw) / 12) * 100)}%"></div></div>`);
@@ -983,14 +994,18 @@ function hoySalud() {
   const nextRow = (label) => `<button class="card row" style="width:100%;text-align:left" data-a="preview" ${itemAttrs(it)}>
       <div><div class="muted">${label}</div><div style="font-weight:600;margin-top:2px">${esc(def.title)}</div></div>${ic('right')}</button>`;
   if (state.current) { /* la sesión en curso ya sale arriba */ }
-  else if (tp.status === 'train') parts.push(sessionCard(it, `Hoy · ${def.title}`, def));
+  else if (tp.status === 'train') { parts.push(sessionCard(it, `Hoy · ${def.title}`, def)); if (lite()) parts.push(walkCard(tp, 'Además, hoy')); }
   else if (tp.status === 'rest') { parts.push(walkCard(tp, 'Hoy')); parts.push(nextRow('Próxima sesión de fuerza, mañana')); }
   else if (tp.status === 'complete') {
-    parts.push(`<div class="card"><div class="muted">Has hecho tus ${TARGET_SALUD} sesiones de esta semana</div><div style="margin-top:2px">¡Muy bien! Hasta el lunes, a caminar y descansar.</div></div>`);
+    parts.push(lite()
+      ? `<div class="card"><div class="muted">Has hecho tus 2 sesiones de esta semana</div><div style="margin-top:2px">¡Muy bien! ${tp.extra ? 'Si hoy entrenas con Mari, puedes hacer una sesión extra.' : 'Hasta el lunes: sigue andando cada día.'}</div></div>`
+      : `<div class="card"><div class="muted">Has hecho tus ${targetSalud()} sesiones de esta semana</div><div style="margin-top:2px">¡Muy bien! Hasta el lunes, a caminar y descansar.</div></div>`);
     parts.push(walkCard(tp, 'Hoy'));
+    if (tp.extra && !state.current) parts.push(sessionCard(it, `Extra · ${def.title}`, def));
   }
   if (tp.status === 'done') {
     tp.doneToday.forEach((r) => parts.push(`<div class="card row"><div><div class="muted">Completada</div><div style="margin-top:2px">${esc(r.title)}</div></div><span class="acc">${ic('check')}</span></div>`));
+    if (lite()) parts.push(walkCard(tp, 'Además, hoy'));
     if (!state.current) parts.push(nextRow('Próxima sesión, pasado mañana'));
   }
   parts.push(registro(), backupBanner());
@@ -1012,7 +1027,8 @@ function planSalud() {
   }).join('');
   const labels = segs.map(([, , l, f]) => `<span style="flex:${f};text-align:center">${l}</span>`).join('');
   const t = today();
-  const recs = state.sessions.filter((r) => r.code === 'MA' || r.code === 'MB');
+  const recs = state.sessions.filter((r) => isSaludCode(r.code));
+  const [cA, cB] = lite() ? ['PA', 'PB'] : ['MA', 'MB'];
   const row = (k, c, label, done) => {
     const it = { key: `${t}-${c}`, code: c, week: k, date: t, re: false, rw: 0 };
     const def = sessionFor(state, it);
@@ -1028,14 +1044,14 @@ function planSalud() {
       <span style="${isCur ? 'font-weight:600' : ''}">Semana ${wi.cw} · ${wi.label.toLowerCase()}</span>
       <span class="${isCur ? 'acc' : 'muted'} small">${isCur ? 'Actual' : done ? `${done} hecha${done > 1 ? 's' : ''}` : ''}</span></button>`;
     if (k !== open) return `<div class="card" style="padding:11px 14px${k < w ? ';opacity:.7' : ''}">${head}</div>`;
-    const rows = row(k, 'MA', 'Se alterna con la B', mine.some((r) => r.code === 'MA')) + row(k, 'MB', 'Se alterna con la A', mine.some((r) => r.code === 'MB'));
+    const rows = row(k, cA, 'Se alterna con la B', mine.some((r) => r.code === cA)) + row(k, cB, 'Se alterna con la A', mine.some((r) => r.code === cB));
     return `<div class="card ${isCur ? 'acc-border' : ''}" style="padding:11px 14px">${head}<div style="margin-top:6px">${rows}
-      <div class="muted small" style="margin-top:10px">${sIsTestWeek(k) ? 'En la primera sesión de esta semana haces también las pruebas. ' : ''}Los días sin fuerza: caminar, mínimo ${fmtSteps(stepsGoal(k))} pasos.</div></div></div>`;
+      <div class="muted small" style="margin-top:10px">${sIsTestWeek(k) ? 'En la primera sesión de esta semana haces también las pruebas. ' : ''}${lite() ? `Andar cada día: ${walkMinutes(k)} minutos.` : `Los días sin fuerza: caminar, mínimo ${fmtSteps(stepsGoal(k))} pasos.`}</div></div></div>`;
   }).join('');
   return `<div class="screen">
     <div class="title">Plan</div>
     ${fl.rw ? `<div class="banner">${ic('bulb')}<span class="grow">Vuelta tras parón: semana ${fl.rw} de 2. Después sigues en la semana ${sWeekInfo(fl.retTarget).cw}.</span></div>` : ''}
-    <div class="muted small">No hay días fijos: ${TARGET_SALUD} sesiones de fuerza por semana, alternando la A y la B, y nunca dos días seguidos. El plan avanza una semana por cada semana en la que entrenes al menos 2 días.</div>
+    <div class="muted small">No hay días fijos: ${lite() ? '2 sesiones de fuerza por semana (una 3.ª con Mari, si te apetece)' : `${targetSalud()} sesiones de fuerza por semana`}, alternando la A y la B, y nunca dos días seguidos. El plan avanza una semana por cada semana en la que entrenes al menos 2 días.</div>
     <div class="phasebar">${bar}</div>
     <div class="row muted" style="font-size:10px;gap:3px">${labels}</div>
     ${list}
@@ -1052,7 +1068,7 @@ function saludTests(tests) {
     const txt = tests.length > 1 && vb !== undefined && vb !== null ? `${va}${unit} → <span class="acc">${vb}${unit}</span>` : `${va}${unit}`;
     return `<div class="li"><span>${label}</span><span class="muted">${txt}</span></div>`;
   };
-  return `<div class="list">${row('Levantarse de la silla (30 s)', 'chair', ' veces')}${row('Plancha', 'plank', ' s')}${row('Equilibrio · pierna derecha', 'balR', ' s')}${row('Equilibrio · pierna izquierda', 'balL', ' s')}</div>
+  return `<div class="list">${row('Levantarse de la silla (30 s)', 'chair', ' veces')}${row('Plancha', 'plank', ' s')}${row('Equilibrio · pierna derecha', 'balR', ' s')}${row('Equilibrio · pierna izquierda', 'balL', ' s')}${row('Cintura', 'waist', ' cm')}</div>
     <div class="muted small">${tests.length} prueba${tests.length > 1 ? 's' : ''} · última el ${niceDate(b.date, false)}</div>`;
 }
 
@@ -1221,14 +1237,14 @@ function ajustesView() {
         <div class="stp" style="width:118px;height:42px"><button data-a="pw" data-d="-1" style="height:42px" aria-label="Semana anterior">${ic('minus')}</button>
         <span style="flex:1;text-align:center;font-weight:600">${wInfo(fl.pw).cw}</span>
         <button data-a="pw" data-d="1" style="height:42px" aria-label="Semana siguiente">${ic('plus')}</button></div></div>
-      ${sal() ? `<div class="li"><div class="grow"><div>Objetivo semanal</div><div class="muted small">${TARGET_SALUD} sesiones de fuerza. Los demás días, caminar</div></div></div>`
+      ${sal() ? `<div class="li"><div class="grow"><div>Objetivo semanal</div><div class="muted small">${lite() ? '2 sesiones de fuerza (una 3.ª con Mari, si te apetece). Andar, cada día' : `${targetSalud()} sesiones de fuerza. Los demás días, caminar`}</div></div></div>`
     : `<div class="li"><div class="grow"><div>Objetivo semanal</div><div class="muted small">${TARGET} sesiones. Con las ${TARGET} hechas, la app te ofrece una 5.ª opcional</div></div></div>
       <div class="li"><div class="grow"><div>Modo exámenes</div><div class="muted small">${state.exam.active ? 'Activo desde el ' + niceDate(state.exam.since, false) : 'Pone el plan en pausa'}</div></div>${sw(state.exam.active, 'exam')}</div>`}
     </div>
     ${sal() ? `<div class="sec">Ayuda</div>
     <div class="list">
       <button class="li" data-a="introAgain"><span>Cómo funciona la app</span>${ic('right')}</button>
-      <button class="li" data-a="dicOpen"><div class="grow"><div>Diccionario y consejos</div><div class="muted small">Serie, margen, semana suave… explicado con sencillez</div></div>${ic('book')}</button>
+      <button class="li" data-a="dicOpen"><div class="grow"><div>Diccionario y consejos</div><div class="muted small">${lite() ? 'Serie, repetición, semana suave…' : 'Serie, margen, semana suave…'} explicado con sencillez</div></div>${ic('book')}</button>
     </div>` : ''}
     <div class="sec">Ejercicios</div>
     <div class="list">
@@ -1304,7 +1320,7 @@ function profilesView() {
 // Abre un perfil: se cargan sus datos y la app vuelve a Hoy
 function openProfile(p) {
   activeId = p.id; setLastProfile(p.id);
-  state = useProfile(p);
+  state = useProfile(p); setVariant(p.variant);
   Object.assign(ui, { tab: 'hoy', view: null, sub: null, preview: null, showList: false, editSet: null, openWeek: null, progressKey: null,
     match: null, calMonth: 0, profiles: false });
   mem.restBuzzed = {}; mem.gtIdx = null; mem.gtBeep = {};
@@ -1316,7 +1332,7 @@ function introView() {
   return `<div class="screen profiles">
     <img src="icons/kleos.svg" alt="" class="logo">
     <div style="text-align:center"><div class="title">Hola, ${esc(pr.name)}</div><div class="muted" style="margin-top:6px">Así funciona tu app</div></div>
-    <div class="list">${INTRO.map(([a, b], k) => `<div class="li" style="align-items:flex-start;gap:12px"><span class="avatar sm" style="margin-top:2px">${k + 1}</span>
+    <div class="list">${intro().map(([a, b], k) => `<div class="li" style="align-items:flex-start;gap:12px"><span class="avatar sm" style="margin-top:2px">${k + 1}</span>
       <div class="grow"><div style="font-weight:600">${esc(a)}</div><div class="muted small" style="margin-top:3px">${esc(b)}</div></div></div>`).join('')}</div>
     <button class="btn" data-a="introOk">${ui.intro ? 'Entendido' : 'Empezar'}</button>
   </div>`;
@@ -1325,7 +1341,7 @@ function introView() {
 function dicSheet() {
   return `<div class="overlay" data-a="dicClose"><div class="sheet" data-stop>
     <div class="row"><div class="h2">Diccionario</div><button data-a="dicClose" aria-label="Cerrar">${ic('x')}</button></div>
-    <div class="list">${GLOSARIO.map(([a, b]) => `<div class="li" style="display:block"><div style="font-weight:600">${esc(a)}</div><div class="muted small" style="margin-top:3px">${esc(b)}</div></div>`).join('')}</div>
+    <div class="list">${glosario().map(([a, b]) => `<div class="li" style="display:block"><div style="font-weight:600">${esc(a)}</div><div class="muted small" style="margin-top:3px">${esc(b)}</div></div>`).join('')}</div>
     <div class="h2" style="font-size:17px">Consejos importantes</div>
     <div class="list">${PAUTAS.map((x) => `<div class="li" style="align-items:flex-start;gap:10px"><span class="acc" style="flex:none">${ic('check')}</span><span class="small" style="color:var(--text2)">${esc(x)}</span></div>`).join('')}</div>
   </div></div>`;
@@ -1365,7 +1381,7 @@ function render() {
   if (ui.dic) html += dicSheet();
   html += matchHtml();
   html += dialogHtml();
-  root.innerHTML = html;
+  root.innerHTML = activeProfile()?.masc && !ui.profiles ? masc(html) : html;
 
   if (ui.view === 'session') lockOn(); else lockOff();
 }
@@ -1563,7 +1579,11 @@ const A = {
   mStart: (d) => { const i = Number(d.i), s = cur().steps[i]; cur().rest = null; cur().mt = { step: i, field: d.f, startedAt: Date.now() }; buzz(120); commit(); },
   mCancel: () => { cur().mt = null; commit(); },
   mStop: () => stopMeasure(),
-  mStp: (d) => { const lg = logOf(Number(d.i)); lg.values = { ...lg.values, [d.f]: Math.max(0, (lg.values?.[d.f] || 0) + Number(d.d)) }; commit(); },
+  mStp: (d) => {
+    const lg = logOf(Number(d.i)), f = cur().steps[Number(d.i)].fields.find((x) => x.k === d.f);
+    const v = lg.values?.[d.f] ?? (f?.start ? f.start - Number(d.d) : 0);
+    lg.values = { ...lg.values, [d.f]: Math.max(0, v + Number(d.d)) }; commit();
+  },
   mSave: (d) => {
     const i = Number(d.i), lg = logOf(i), s = cur().steps[i];
     if (!s.fields.some((f) => lg.values?.[f.k] > 0)) { toast('Apunta tu resultado'); return; }

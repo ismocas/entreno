@@ -35,7 +35,16 @@ export const EX_SALUD = {
 
 export const PLACES_SALUD = [['db', 'Mancuernas'], ['gym', 'Gimnasio'], ['home', 'Sin material']];
 export const TARGET_SALUD = 3; // sesiones de fuerza por semana
-export const isSaludCode = (code) => String(code || '').startsWith('M');
+// Sesiones del plan salud: MA y MB (Mari) y PA y PB (versión corta y aún más sencilla: perfil de Papá)
+export const isSaludCode = (code) => /^(MA|MB|PA|PB)$/.test(String(code || ''));
+export const isLiteCode = (code) => /^(PA|PB)$/.test(String(code || ''));
+
+// Variante del perfil activo: 'mari' o 'lite' (Papá). La app la fija al abrir el perfil.
+let VARIANT = 'mari';
+export function setVariant(v) { VARIANT = v === 'lite' ? 'lite' : 'mari'; }
+export const isLite = () => VARIANT === 'lite';
+// Papá: objetivo 2 sesiones por semana (una 3.ª, si entrena con Mari, cuenta como extra)
+export const targetSalud = () => (isLite() ? 2 : TARGET_SALUD);
 
 // ---------- Calentamiento y estiramientos ----------
 const ck = (title, minutes, items) => ({ type: 'checklist', title, minutes, items: items.map(([name, qty, note]) => ({ name, qty, note: note || '' })) });
@@ -80,6 +89,13 @@ export function stepsGoal(w) {
   const { cw, cycle } = weekInfo(w);
   if (cycle > 1 || cw >= 9) return 8000;
   return cw >= 5 ? 7000 : 6000;
+}
+
+// Papá: andar cada día, en minutos (no necesita contador de pasos)
+export function walkMinutes(w) {
+  const { cw, cycle } = weekInfo(w);
+  if (cycle > 1 || cw >= 9) return 45;
+  return cw >= 5 ? 40 : 30;
 }
 
 // ---------- Constructores de pasos ----------
@@ -141,23 +157,78 @@ export const TESTS = [
     note: 'Brazos cruzados y cerca de una pared por seguridad. Cuenta hasta que apoyes el pie o te sujetes. Como mucho, 60 segundos por pierna' },
 ];
 
+// Papá: solo la silla y, si quiere, la cintura
+export const TESTS_LITE = [
+  { ...TESTS[0] },
+  { type: 'measure', name: 'Prueba · medir la cintura', test: 'waist', optional: true,
+    fields: [{ k: 'waist', label: 'Centímetros', unit: ' cm', start: 100 }],
+    note: 'Opcional. Con una cinta métrica, a la altura del ombligo, sin apretar y después de soltar el aire. Si no tienes cinta, pulsa Saltar' },
+];
+
 function withTests(session) {
   const [wu, ...rest] = session.steps;
-  return { ...session, title: session.title + ' + pruebas', steps: [wu, ...TESTS.map((t) => ({ ...t })), ...rest], tests: true, minutes: session.minutes + 10 };
+  const tests = isLiteCode(session.code) ? TESTS_LITE : TESTS;
+  return { ...session, title: session.title + ' + pruebas', steps: [wu, ...tests.map((t) => ({ ...t })), ...rest], tests: true,
+    minutes: session.minutes + (isLiteCode(session.code) ? 5 : 10) };
 }
 
 // ---------- Semana suave ----------
 function easy(session) {
   const steps = session.steps.map((s) => {
     const c = { ...s, deload: true };
-    if (s.type === 'strength') { c.sets = 2; c.rir = 4; c.rirText = '4 o más'; }
+    if (s.type === 'strength') { c.sets = 2; if (s.rir !== null) { c.rir = 4; c.rirText = '4 o más'; } }
     else if (s.type === 'bodyweight' || s.type === 'hold') c.sets = Math.min(2, s.sets);
     return c;
   });
   return { ...session, steps, subtitle: 'Semana suave · ' + session.subtitle, deload: true };
 }
 
-const BUILD = { MA: sessionA, MB: sessionB };
+// ---------- Versión corta (perfil de Papá): solo mancuernas, sin pregunta de margen ----------
+// Mismos ejercicios que las sesiones de Mari para que puedan entrenar juntos. Se apunta solo repeticiones y peso;
+// al hacer 15 en todas las series, sube 1 kg.
+const FASE_LITE = {
+  aprender: { sets: 2, rir: null },
+  progresar: { sets: 3, rir: null },
+  fuerte: { sets: 3, rir: null },
+};
+const warmupLite = () => ck('Calentamiento', 5, [
+  ['Movilidad articular', '10 de cada', 'Círculos de tobillos, rodillas, hombros, muñecas y cuello'],
+  ['Gato-vaca', '10', 'Lento, siguiendo la respiración'],
+  ['Sentadilla al aire', '10', 'Como si te sentaras en una silla'],
+]);
+const stretchesLite = () => ck('Estiramientos', 5, [
+  ['Pectoral sujetándote a algo', '30 s por lado'],
+  ['Isquiotibiales', '30 s'],
+  ['Cuádriceps', '30 s por lado'],
+  ['Postura del niño', '30 s', 'Respira hondo y deja que la espalda se relaje'],
+]);
+const liteMin = (phase) => (phase === 'aprender' ? 35 : 45);
+
+function sessionPA(phase) {
+  const f = FASE_LITE[phase];
+  const plank = { aprender: [2, 20], progresar: [3, 25], fuerte: [3, 30] }[phase];
+  return { code: 'PA', title: 'Sesión A', subtitle: 'Cuerpo completo · fuerza y estiramientos', minutes: liteMin(phase),
+    steps: [warmupLite(),
+      str('mGoblet', f, 'Mancuerna pegada al pecho. Baja como si te sentaras en una silla'),
+      str('mRemo', f, 'Apoya la mano y la rodilla en el banco. Tira con el codo hacia la cadera'),
+      str('mMilitar', f, 'Con el respaldo del banco recto: la espalda bien apoyada todo el rato'),
+      str('mRumano', f, 'Cadera hacia atrás y espalda recta. Las mancuernas bajan pegadas a las piernas'),
+      hold('Plancha frontal', plank[0], plank[1], 'Con las rodillas apoyadas. Cuerpo recto, sin hundir la cadera', false),
+      stretchesLite()] };
+}
+
+function sessionPB(phase) {
+  const f = FASE_LITE[phase];
+  return { code: 'PB', title: 'Sesión B', subtitle: 'Cuerpo completo · fuerza y estiramientos', minutes: liteMin(phase),
+    steps: [warmupLite(),
+      str('mPuente', f, 'Tumbado boca arriba, la mancuerna sobre la cadera sujeta con las dos manos. Aprieta los glúteos arriba 1 segundo'),
+      str('mPress', f, 'Tumbado en el banco plano, los pies firmes en el suelo'),
+      str('mRemoApoyado', f, 'El banco inclinado, el pecho apoyado en él: así la espalda baja descansa'),
+      bw('mBirdDog', phase === 'aprender' ? 2 : 3, 8, 10, 'Lento: estira brazo y pierna contrarios y aguanta 2 segundos'),
+      stretchesLite()] };
+}
+
+const BUILD = { MA: sessionA, MB: sessionB, PA: sessionPA, PB: sessionPB };
 
 // item: {code: 'MA' | 'MB', week, tests, re, rw}
 export function buildSalud(item) {
@@ -284,7 +355,8 @@ export function todayPlan(state) {
   const re = !doneToday.length && off !== null && off >= 7 && off < 28 && !fl.rw;
   // A y B alternas
   const last = recs[recs.length - 1];
-  const code = last && last.code === 'MA' ? 'MB' : 'MA';
+  const [A, B] = isLite() ? ['PA', 'PB'] : ['MA', 'MB'];
+  const code = last && last.code === A ? B : A;
   // Pruebas: semana 1 y 12, en la primera sesión que haga esa semana del plan
   const tests = isTestWeek(w) && !fl.rw && !re && !recs.some((r) => r.tests && r.week === w);
   const item = { key: `${t}-${code}`, code, week: w, date: t, re, rw: fl.rw, tests };
@@ -292,10 +364,13 @@ export function todayPlan(state) {
   const yesterday = shift(t, -1);
   let status = 'train', rest = null;
   if (doneToday.length) status = 'done';
-  else if (weekCount >= TARGET_SALUD) status = 'complete';
-  else if (recs.some((s) => s.date === yesterday)) { status = 'rest'; rest = 'Ayer hiciste fuerza: hoy toca caminar para que el cuerpo se recupere.'; }
+  else if (weekCount >= targetSalud()) status = 'complete';
+  else if (recs.some((s) => s.date === yesterday)) { status = 'rest'; rest = `Ayer hiciste fuerza: hoy toca ${isLite() ? 'andar' : 'caminar'} para que el cuerpo se recupere.`; }
+  // Papá: con las 2 hechas, puede hacer una 3.ª extra (con Mari), si ayer no hizo fuerza
+  const extra = isLite() && status === 'complete' && weekCount < 3 && !recs.some((s) => s.date === yesterday);
   const walkedToday = (state.walks || []).some((x) => x.date === t);
-  return { week: w, info, fl, item, status, rest, weekCount, re, off, doneToday, target: TARGET_SALUD, steps: stepsGoal(w), walkedToday };
+  return { week: w, info, fl, item, status, rest, weekCount, re, off, doneToday, target: targetSalud(), steps: stepsGoal(w),
+    minutes: walkMinutes(w), extra, walkedToday };
 }
 
 // ---------- Ayuda: explicación de la primera vez, diccionario y pautas ----------
@@ -306,6 +381,18 @@ export const INTRO = [
   ['Apunta cada serie', 'Las repeticiones, el peso y cuántas más podrías haber hecho. Con eso, la app sabe cuándo subirte el peso.'],
   ['Si algo no se entiende', 'En Ajustes tienes un diccionario con las palabras del entrenamiento, explicadas con sencillez.'],
 ];
+
+// Papá: versión aún más corta y sencilla
+export const INTRO_LITE = [
+  ['Cada día te dice qué toca', 'Una sesión de fuerza (la A o la B) o salir a andar. No hay días fijos: entrenas cuando puedas.'],
+  ['2 sesiones de fuerza por semana', 'Nunca dos días seguidos. Si entrenas con Mari y te apetece, puedes hacer una 3.ª.'],
+  ['Anda cada día', '30 minutos a buen ritmo, también los días de fuerza. Al volver, pulsa "He andado hoy".'],
+  ['Te guía paso a paso', 'En cada ejercicio verás cómo se hace, un vídeo y qué peso usar. El descanso lo cuenta la app.'],
+  ['Apunta cada serie', 'Las repeticiones y el peso ya vienen puestos: si has hecho eso, solo pulsa "Apuntar serie". La app te sube el peso cuando toca.'],
+  ['Si te tienes que ir', 'Pulsa la ✕ de arriba: la app guarda por dónde ibas y sigues cuando vuelvas.'],
+];
+export const intro = () => (isLite() ? INTRO_LITE : INTRO);
+export const glosario = () => (isLite() ? GLOSARIO.filter(([k]) => k !== 'Margen' && k !== 'Equilibrio y agilidad') : GLOSARIO);
 
 export const GLOSARIO = [
   ['Serie', 'Un grupo de repeticiones seguidas, sin parar. "2 series de 12-15" quiere decir: haces entre 12 y 15 repeticiones, descansas y lo repites otra vez.'],

@@ -95,6 +95,7 @@ export function sessionOpts(state) { return { useFemoral: !!state.settings.useFe
 // Sitio elegido para una sesión: el guardado en la sesión o, si no, el último elegido en la app
 export function placeFor(state, item) {
   if (item.place) return item.place;
+  if (/^P[AB]$/.test(item.code)) return 'db'; // Papá: solo mancuernas
   if (isSaludCode(item.code)) return state.settings.placeStrength || 'db';
   return isRun(item.code) ? state.settings.placeRun || 'track' : state.settings.placeStrength || 'gym';
 }
