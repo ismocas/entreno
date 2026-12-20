@@ -15,7 +15,7 @@ export const EX_SALUD = {
   mRemoApoyado: { name: 'Remo con el pecho apoyado en el banco', equip: 'mancuernas', inc: 1, start: null, plan: 'salud' },
   mBirdDog: { name: 'Bird dog', bodyweight: true, side: 'por lado', plan: 'salud' },
   mEscalon: { name: 'Subidas a un escalón', bodyweight: true, side: 'por pierna', plan: 'salud' },
-  mPmUna: { name: 'Peso muerto a una pierna con apoyo', bodyweight: true, side: 'por pierna', plan: 'salud' },
+  mPmUna: { name: 'Peso muerto a una pierna con apoyo', side: 'por pierna', plan: 'salud', inc: 1, optKg: true },
   // ---- Gimnasio ----
   mPrensa: { name: 'Prensa de piernas', equip: 'maquina', inc: 5, start: null, plan: 'salud' },
   mRemoPolea: { name: 'Remo sentada en polea', equip: 'maquina', inc: 2.5, start: null, plan: 'salud' },
@@ -124,7 +124,7 @@ function sessionB(phase) {
       str('mRemoApoyado', f, 'El banco inclinado, el pecho apoyado en él: así la espalda baja descansa'),
       bw('mBirdDog', phase === 'aprender' ? 2 : 3, 8, 10, 'Lento: estira brazo y pierna contrarios y aguanta 2 segundos'),
       hold('Plancha lateral', side[0], side[1], 'Con las rodillas apoyadas. Cadera arriba, cuerpo en línea recta', true),
-      bw('mPmUna', 2, 8, 8, 'Agilidad y equilibrio: una mano en la pared. Inclínate desde la cadera y vuelve despacio'),
+      str('mPmUna', f, 'Agilidad y equilibrio: una mano en la pared. Inclínate desde la cadera y vuelve despacio. El peso es opcional: si lo usas, una mancuerna en la mano contraria a la pierna de apoyo', { sets: 2, repMin: 8, repMax: 12 }),
       stretches()] };
 }
 

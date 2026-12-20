@@ -117,8 +117,8 @@ function lastText(key) {
   if (!last) return null;
   const reps = last.sets.map((x) => x.reps).join(' · ');
   if (last.sets[0].kg !== undefined) {
-    const w = Math.min(...last.sets.map((x) => x.kg));
-    return `${reps} con ${kgf(w)} kg`;
+    const w = Math.min(...last.sets.map((x) => x.kg || 0));
+    return w > 0 ? `${reps} con ${kgf(w)} kg` : `${reps} sin peso`;
   }
   return `${reps} reps`;
 }
@@ -246,7 +246,7 @@ function noteCard(s) {
 }
 
 function trendChip(sug) {
-  if (!sug || sug.trend === 'new') return '';
+  if (!sug || sug.trend === 'new' || sug.bw) return '';
   const map = { up: ['up', '↑ sube'], up2: ['up', '↑↑ sube doble'], down: ['down', '↓ baja'], eq: ['', '= mantener'], new: ['', 'Arranque'] };
   const [cls, txt] = map[sug.trend] || ['', ''];
   return `<span class="trend ${cls}">${txt}</span>`;
@@ -339,7 +339,7 @@ function setsBlock(s, i, lg, kind) {
         ${ui.editSet !== null ? `<button class="link" data-a="delSet" data-i="${i}" data-k="${k}" style="color:var(--danger);padding:0">Borrar</button>` : ''}</div>
         <div class="stps" style="--n:${n}">${st}</div>${margin}</div>`);
     } else if (x) {
-      const c2 = kind === 'strength' ? `${kgf(x.kg)} kg` : kind === 'dominadas' ? `${x.neg} neg.` : '';
+      const c2 = kind === 'strength' ? (x.kg > 0 ? `${kgf(x.kg)} kg` : 'sin peso') : kind === 'dominadas' ? `${x.neg} neg.` : '';
       const c3 = kind === 'dominadas' ? '' : (x.rir !== null && x.rir !== undefined ? (sal() ? `+${marginLabel(x.rir)}` : `RIR ${x.rir}`) : '');
       rows.push(`<button class="setrow done" data-a="editSet" data-i="${i}" data-k="${k}"><span class="muted">${k + 1}</span><span>${x.reps} reps</span><span>${c2}</span><span>${c3}</span><span class="acc">${ic('check')}</span></button>`);
     } else {
@@ -360,6 +360,7 @@ function setsPrimary(s, i, lg, active) {
 // Frases sencillas para explicar el peso de hoy (plan salud)
 function friendlyReason(sug) {
   if (!sug) return '';
+  if (sug.bw) return 'Si te resulta fácil, ponle una mancuerna en la mano contraria a la pierna de apoyo';
   const r = sug.reason || '';
   if (sug.trend === 'new') return 'Primera vez: elige un peso con el que puedas hacer 15 repeticiones con margen. Mejor quedarte corta que pasarte';
   if (r.startsWith('Vuelves')) return r.replace(/: −(\d+) %/, ': empieza con un poco menos de peso (−$1 %)');
@@ -392,7 +393,7 @@ R.strength = (s, i, lg) => {
     chips,
     body: `<div class="card"><div class="row" style="align-items:flex-start">
         <div><div class="muted">${sal() ? 'Peso para hoy' : 'Peso sugerido'}</div>
-          <div class="big" style="margin-top:2px">${kg ? kgf(kg) + ' <small>kg' + (ex.equip === 'mancuernas' ? ' por mano' : '') + '</small>' : `<span style="font-size:22px">${sal() ? 'Elige un peso' : 'Elige peso'}</span>`}</div></div>
+          <div class="big" style="margin-top:2px">${!kg && ex.optKg ? '<span style="font-size:22px">Sin peso</span>' : kg ? kgf(kg) + ' <small>kg' + (ex.equip === 'mancuernas' ? ' por mano' : '') + '</small>' : `<span style="font-size:22px">${sal() ? 'Elige un peso' : 'Elige peso'}</span>`}</div></div>
         <div style="text-align:right"><div class="muted">Última vez</div><div class="small" style="margin-top:4px;color:var(--text2)">${esc(s.lastText || 'Primera sesión')}</div></div>
       </div>
       <div class="row" style="margin-top:10px"><span class="muted small">${esc(sal() ? friendlyReason(s.sug) : s.sug?.reason || '')}</span>${trendChip(s.sug)}</div></div>
@@ -727,11 +728,11 @@ function summaryView() {
   const rows = rec.entries.map((e) => {
     if (e.key && EX[e.key] && !EX[e.key].bodyweight) {
       const sg = suggest(state, e.key, { ...e.target, deload: false }, { date: rec.date, ...e });
-      const w = Math.min(...e.sets.map((x) => x.kg));
+      const w = Math.min(...e.sets.map((x) => x.kg || 0));
       const reps = e.sets.map((x) => x.reps).join(' · ');
       const why = sal() ? friendlyReason(sg) : sg.reason;
-      return `<div class="li"><div class="grow"><div>${esc(EX[e.key].name)}</div><div class="muted small">${reps} con ${kgf(w)} kg${why ? ' · ' + esc(why) : ''}</div></div>
-        <span class="trend ${sg.trend.startsWith('up') ? 'up' : sg.trend === 'down' ? 'down' : ''}">${sg.trend === 'up' ? '↑' : sg.trend === 'up2' ? '↑↑' : sg.trend === 'down' ? '↓' : '='} ${kgf(sg.kg)} kg</span></div>`;
+      return `<div class="li"><div class="grow"><div>${esc(EX[e.key].name)}</div><div class="muted small">${reps} ${w > 0 ? `con ${kgf(w)} kg` : 'sin peso'}${why ? ' · ' + esc(why) : ''}</div></div>
+        <span class="trend ${sg.trend.startsWith('up') ? 'up' : sg.trend === 'down' ? 'down' : ''}">${sg.trend === 'up' ? '↑' : sg.trend === 'up2' ? '↑↑' : sg.trend === 'down' ? '↓' : '='} ${sg.kg > 0 ? kgf(sg.kg) + ' kg' : 'sin peso'}</span></div>`;
     }
     if (e.key === 'flexiones') {
       const lv = flexLevel(state, { date: rec.date, ...e });
@@ -1439,7 +1440,7 @@ const A = {
     const i = Number(d.i), lg = logOf(i), s = cur().steps[i];
     const dr = { ...draftFor(i) };
     if (!(dr.reps > 0) && s.type !== 'dominadas') { toast('Pon las repeticiones'); return; }
-    if (s.type === 'strength' && !(dr.kg > 0)) { toast('Pon el peso que has usado'); return; }
+    if (s.type === 'strength' && !(dr.kg > 0) && !EX[s.key]?.optKg) { toast('Pon el peso que has usado'); return; }
     if (sal() && s.type === 'strength' && s.rir !== null && s.rir !== undefined && (dr.rir === null || dr.rir === undefined)) { toast('Elige cuántas más podrías haber hecho'); return; }
     if (ui.editSet !== null) { lg.sets[ui.editSet] = dr; ui.editSet = null; lg.draft = null; commit(); return; }
     lg.sets.push(dr); lg.draft = null;

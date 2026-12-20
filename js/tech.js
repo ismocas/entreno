@@ -481,10 +481,11 @@ export const TECH_SALUD = {
   mPmUna: {
     steps: ['De pie junto a una pared, con una mano apoyada', 'Pon el peso en una pierna, con la rodilla un poco doblada',
       'Inclina el tronco hacia delante mientras la otra pierna se va hacia atrás, recta',
-      'Baja hasta donde mantengas el equilibrio con la espalda recta y vuelve despacio'],
+      'Baja hasta donde mantengas el equilibrio con la espalda recta y vuelve despacio',
+      'Con peso (opcional): la mancuerna en la mano contraria a la pierna de apoyo, colgando junto a la pierna'],
     feel: 'Parte de atrás del muslo y glúteo de la pierna de apoyo. También trabaja el equilibrio',
     care: 'La cadera recta, sin abrirla hacia un lado. Mejor poco recorrido y controlado',
-    easier: 'Menos recorrido y la mano siempre en la pared', video: yt('Jsv-wCUnfPU'),
+    easier: 'Sin peso, con menos recorrido y la mano siempre en la pared', video: yt('Jsv-wCUnfPU'),
   },
   'Plancha frontal': {
     steps: ['Antebrazos en el suelo, con los codos debajo de los hombros',
