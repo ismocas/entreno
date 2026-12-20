@@ -187,6 +187,11 @@ export function suggest(state, key, target, extraEntry) {
   const inc = incrementFor(state, key);
   let hist = history(state, key);
   if (extraEntry) hist = [...hist, extraEntry];
+  // Peso opcional (p. ej., peso muerto a una pierna de Mari): si la última vez fue sin peso, sigue sin peso
+  if (ex?.optKg) {
+    const lastAny = hist.filter((h) => h.sets.some((x) => x.reps > 0)).pop();
+    if (!lastAny || !lastAny.sets.some((x) => x.kg > 0)) return { kg: 0, trend: lastAny ? 'eq' : 'new', reason: 'Sin peso', bw: true, last: lastAny };
+  }
   const normal = hist.filter((h) => !h.deload && h.sets.some((x) => x.kg > 0));
   const last = normal[normal.length - 1];
   if (!last) {

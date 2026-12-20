@@ -102,6 +102,8 @@ Las sesiones tienen código `MA` / `MB` (`isSaludCode`) y `sessionFor()` las con
   9-11 más fuerte (RIR 1-2) · 12 suave. 12-15 repeticiones; al hacer 15 en todas las series, sube el peso (de 1 en 1 kg).
 - Pruebas (silla 30 s, plancha, equilibrio a una pierna) en la semana 1 y la 12, dentro de la primera sesión de esa semana.
 - Mismas reglas de parones que el plan de rendimiento; tras 28 días o más, 2 semanas de vuelta y luego a la semana 3 del ciclo.
+- Peso muerto a una pierna (sesión B): peso opcional (`optKg` en `EX`), 8-12 por pierna. Si la última vez fue sin peso, sugiere seguir sin peso;
+  si usó peso, progresa como los demás (de 1 en 1 kg).
 - Sitios: Mancuernas (en casa con banco inclinable; por defecto) · Gimnasio · Sin material.
 - Explicaciones (desde `entreno-v12`): en vez de RIR, la pregunta "¿Cuántas más podrías haber hecho?" (`MARGIN`, guarda el mismo
   número que el RIR); técnica paso a paso con "Dónde lo notas", "Cuidado con", "Más fácil" y vídeo (`TECH_SALUD` en `js/tech.js`;
