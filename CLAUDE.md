@@ -32,6 +32,13 @@ El cobre se reserva para lo importante (botón principal, progreso y lo clave de
 menús, selectores, interruptores y calendario van en neutros. Colores en las variables de `:root` (`css/styles.css`).
 Logo: corona de olivo con antorcha, negro sobre cobre (`icons/kleos.svg`; los PNG se generan a partir de él).
 
+Colores personalizables (desde `entreno-v18`), por perfil, en Ajustes → Personalizar → Colores (`js/theme.js`):
+- Fondo (`settings.theme`): Negro cálido (por defecto), Negro puro, Gris azulado o Claro. Cada tema es un juego de variables (`THEMES`).
+- Color principal (`settings.accent`, hex; por defecto el cobre): 12 colores rápidos, deslizadores de color y tono, o elegido a mano.
+  `readableAccent()` lo aclara u oscurece lo justo para que se lea sobre el fondo; el texto encima del acento sale negro o blanco solo.
+- **No pongas colores fijos** en el CSS ni en `app.js`: usa siempre las variables (`var(--acc)`, `var(--line)`…), o el tema claro se rompe.
+- El logo de dentro de la app (`LOGO`) sigue el color elegido; el icono del móvil sigue siendo el cobre.
+
 ## Estructura técnica
 
 JavaScript puro con módulos ES, **sin herramientas de compilación** (no hay npm ni build).
@@ -46,6 +53,7 @@ JavaScript puro con módulos ES, **sin herramientas de compilación** (no hay np
 | `js/storage.js` | Perfiles, guardado en `localStorage` y copias de seguridad JSON |
 | `js/salud.js` | Plan salud (perfil de Mari): ejercicios, sesiones A/B, fases, pruebas, versiones y qué toca hoy |
 | `js/tech.js` | Técnica de cada ejercicio |
+| `js/theme.js` | Colores: temas (fondo), color principal de cada perfil y logo |
 | `sw.js` | *Service worker* (funcionamiento sin conexión y actualizaciones) |
 | `manifest.webmanifest` | Datos de la app instalable |
 | `icons/kleos-*.png`, `icons/kleos.svg` | Iconos |

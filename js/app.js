@@ -10,6 +10,7 @@ import { load, save, askPersist, exportFile, parseImport, PROFILES, lastProfile,
 import { techFor, howFor, NOTE_STRENGTH, NOTE_POWER, techSalud, videoHow, searchVideo } from './tech.js';
 import { PLACES_SALUD, targetSalud, weekInfo as sWeekInfo, flow as sFlow, todayPlan as sTodayPlan, stepsGoal, walkMinutes, isTestWeek as sIsTestWeek,
   intro, glosario, PAUTAS, MARGIN, marginLabel, setVariant, isLite, isSaludCode, isFlex, flexToday, FLEX_LEVELS as LV_FLEX, FLEX_STEP } from './salud.js';
+import { THEMES, SWATCHES, DEFAULT_THEME, DEFAULT_ACCENT, LOGO, applyTheme, themeOf, accentOf, readableAccent, hslOf, hexFromHsl } from './theme.js';
 
 // Perfiles: cada uno con su plan y sus datos. La app abre el último perfil usado.
 let activeId = lastProfile();
@@ -1108,7 +1109,7 @@ function planSalud() {
   const open = ui.openWeek ?? w;
   const segs = [[0, 2, 'Aprender', 3], [3, 3, 'Suave', 1], [4, 6, 'Progresar', 3], [7, 7, 'Suave', 1], [8, 10, 'Más fuerte', 3], [11, 11, 'Suave', 1]];
   const bar = segs.map(([a, b, , f]) => {
-    const col = w > first + b ? 'var(--acc)' : w >= first + a ? 'rgba(224,144,95,.5)' : '#2C2826';
+    const col = w > first + b ? 'var(--acc)' : w >= first + a ? 'var(--acc-half)' : 'var(--track)';
     return `<div style="flex:${f};background:${col}"></div>`;
   }).join('');
   const labels = segs.map(([, , l, f]) => `<span style="flex:${f};text-align:center">${l}</span>`).join('');
@@ -1203,7 +1204,7 @@ function planView() {
     ? [[0, 0, 'Arranque', 1], [1, 2, 'Vuelta', 2], [3, 6, 'Base', 4], [7, 7, 'Desc.', 1], [8, 11, 'Rendim.', 4], [12, 12, 'Desc.', 1]]
     : [[first, first + 3, 'Base', 4], [first + 4, first + 4, 'Desc.', 1], [first + 5, first + 8, 'Rendim.', 4], [first + 9, first + 9, 'Desc.', 1]];
   const bar = segs.map(([a, b, , f]) => {
-    const col = w > b ? 'var(--acc)' : w >= a ? 'rgba(224,144,95,.5)' : '#2C2826';
+    const col = w > b ? 'var(--acc)' : w >= a ? 'var(--acc-half)' : 'var(--track)';
     return `<div style="flex:${f};background:${col}"></div>`;
   }).join('');
   const labels = segs.map(([, , l, f]) => `<span style="flex:${f};text-align:center">${l}</span>`).join('');
@@ -1256,11 +1257,11 @@ function chartSvg(points) {
   const pts = points.map((p, k) => `${x(k).toFixed(1)},${y(p.e1rm).toFixed(1)}`).join(' ');
   const lk = points.length - 1;
   return `<svg viewBox="0 0 ${W} ${H + 16}" width="100%" role="img" aria-label="Evolución del máximo estimado">
-    <line x1="0" y1="${H - pad}" x2="${W}" y2="${H - pad}" stroke="#282522" stroke-width="0.5"/>
-    <polyline fill="none" stroke="#E0905F" stroke-width="2" stroke-linejoin="round" points="${pts}"/>
-    <circle cx="${x(lk)}" cy="${y(points[lk].e1rm)}" r="3.5" fill="#E0905F"/>
-    <text x="0" y="${H + 12}" fill="#716C66" font-size="10">${niceDate(points[0].date, false)}</text>
-    <text x="${W}" y="${H + 12}" fill="#716C66" font-size="10" text-anchor="end">${niceDate(points[lk].date, false)}</text></svg>`;
+    <line x1="0" y1="${H - pad}" x2="${W}" y2="${H - pad}" style="stroke:var(--line)" stroke-width="0.5"/>
+    <polyline fill="none" style="stroke:var(--acc)" stroke-width="2" stroke-linejoin="round" points="${pts}"/>
+    <circle cx="${x(lk)}" cy="${y(points[lk].e1rm)}" r="3.5" style="fill:var(--acc)"/>
+    <text x="0" y="${H + 12}" style="fill:var(--dim)" font-size="10">${niceDate(points[0].date, false)}</text>
+    <text x="${W}" y="${H + 12}" style="fill:var(--dim)" font-size="10" text-anchor="end">${niceDate(points[lk].date, false)}</text></svg>`;
 }
 
 function progresoView() {
@@ -1313,6 +1314,7 @@ function progresoView() {
 function ajustesView() {
   if (ui.sub === 'inc') return incView();
   if (ui.sub === 'subs') return subsView();
+  if (ui.sub === 'colors') return colorsView();
   const s = state.settings;
   const fl = curFlow();
   const sw = (on, a) => `<button class="sw ${on ? 'on' : ''}" data-a="${a}" aria-pressed="${on}" aria-label="Cambiar"></button>`;
@@ -1322,6 +1324,10 @@ function ajustesView() {
     <div class="sec">Perfil</div>
     <div class="list">
       <button class="li" data-a="profOpen"><span class="avatar sm">${esc(initial(pr?.name))}</span><div class="grow"><div>${esc(pr?.name)}</div><div class="muted small">Cambiar de perfil</div></div>${ic('right')}</button>
+    </div>
+    <div class="sec">Personalizar</div>
+    <div class="list">
+      <button class="li" data-a="sub" data-v="colors"><span class="swt sm" style="background:var(--acc)"></span><div class="grow"><div>Colores</div><div class="muted small">${esc(themeOf(s).name)} · el color que prefieras</div></div>${ic('right')}</button>
     </div>
     <div class="sec">Plan</div>
     <div class="list">
@@ -1373,6 +1379,67 @@ function incView() {
   </div>`;
 }
 
+// Personalizar: fondo y color principal del perfil. Se ve al momento
+const colorSat = (hex) => { const sat = hslOf(hex)[1]; return sat < 0.25 ? 0.65 : sat; };
+function colorTracks(h, sat, l) {
+  const lt = Math.min(0.68, Math.max(0.4, l));
+  return {
+    hue: `linear-gradient(90deg,${[0, 40, 80, 120, 160, 200, 240, 280, 320, 359].map((x) => hexFromHsl(x, sat, lt)).join(',')})`,
+    tone: `linear-gradient(90deg,${hexFromHsl(h, sat, 0.2)},${hexFromHsl(h, sat, 0.52)},${hexFromHsl(h, sat, 0.85)})`,
+  };
+}
+function colorsView() {
+  const s = state.settings, th = themeOf(s), tk = THEMES[s.theme] ? s.theme : DEFAULT_THEME;
+  const chosen = accentOf(s), shown = readableAccent(chosen, th);
+  const [h, , l] = hslOf(chosen), sat = colorSat(chosen), tr = colorTracks(h, sat, l);
+  const custom = !SWATCHES.some(([, x]) => x === chosen);
+  return `<div class="screen">
+    <div class="top"><button data-a="subBack" aria-label="Volver">${ic('left')}</button><span>Ajustes</span><span style="width:20px"></span></div>
+    <div class="title">Colores</div>
+    <div class="muted small">Solo cambian en tu perfil. Lo verás al momento en toda la app.</div>
+    <div class="card" style="display:flex;flex-direction:column;gap:12px">
+      <div class="row"><span style="font-weight:600">Vista previa</span><span class="chip">Semana 3</span></div>
+      <div class="prog"><div class="d"></div><div class="d"></div><div class="c"></div><div></div><div></div></div>
+      <div class="row"><span class="muted small">Peso de hoy</span><span class="acc" style="font-weight:600">12 kg</span></div>
+      <div class="btn" aria-hidden="true">Empezar sesión</div>
+    </div>
+    <div class="sec">Fondo</div>
+    <div class="themes">${Object.entries(THEMES).map(([k, t]) => `<button class="thm ${k === tk ? 'on' : ''}" data-a="theme" data-v="${k}" aria-pressed="${k === tk}">
+      <span class="thm-sw" style="background:${t.v.bg};border-color:${t.v.line2}"><i style="background:${t.v.card};border-color:${t.v.line}"></i><b style="background:${readableAccent(chosen, t)}"></b></span>${esc(t.name)}</button>`).join('')}</div>
+    <div class="sec">Color principal</div>
+    <div class="swatches">${SWATCHES.map(([n, x]) => `<button class="swt ${x === chosen ? 'on' : ''}" data-a="accent" data-v="${x}" aria-label="${esc(n)}" style="background:${readableAccent(x, th)}"></button>`).join('')}</div>
+    <div class="card" style="display:flex;flex-direction:column;gap:10px">
+      <div class="row"><span>Color</span>${custom ? '<span class="muted small">Personalizado</span>' : ''}</div>
+      <input type="range" class="crange" id="cHue" data-input="hue" data-s="${sat}" min="0" max="359" value="${Math.round(h)}" style="background:${tr.hue}" aria-label="Color">
+      <div class="row" style="margin-top:4px"><span>Tono</span><span class="muted small">más oscuro · más claro</span></div>
+      <input type="range" class="crange" id="cTone" data-input="tone" min="20" max="85" value="${Math.round(l * 100)}" style="background:${tr.tone}" aria-label="Tono">
+      <label class="row" style="margin-top:4px;cursor:pointer"><span>Elegir a mano</span><span class="pick"><input type="color" id="cPick" data-input="pick" value="${chosen.toLowerCase()}" aria-label="Elegir a mano"></span></label>
+    </div>
+    ${shown !== chosen ? `<div class="muted small">Con el fondo ${th.dark ? 'oscuro, la app lo aclara' : 'claro, la app lo oscurece'} un poco para que se lea bien.</div>` : ''}
+    ${tk !== DEFAULT_THEME || chosen !== DEFAULT_ACCENT ? '<button class="ghost" data-a="colorsReset">Volver a los colores de siempre</button>' : ''}
+  </div>`;
+}
+// Mientras se arrastra un deslizador o se elige a mano: se aplica sin redibujar la pantalla
+function liveColor(el) {
+  const hue = document.getElementById('cHue'), tone = document.getElementById('cTone'), pick = document.getElementById('cPick');
+  if (!hue || !tone) return;
+  const sat = Number(hue.dataset.s) || 0.65;
+  let hex;
+  if (el.dataset.input === 'pick') {
+    hex = el.value.toUpperCase();
+    const [h, , l] = hslOf(hex);
+    hue.value = Math.round(h); tone.value = Math.round(l * 100); hue.dataset.s = colorSat(hex);
+  } else {
+    hex = hexFromHsl(Number(hue.value), sat, Number(tone.value) / 100);
+    if (pick) pick.value = hex.toLowerCase();
+  }
+  state.settings.accent = hex;
+  applyTheme(state.settings);
+  const tr = colorTracks(Number(hue.value), Number(hue.dataset.s) || sat, Number(tone.value) / 100);
+  hue.style.background = tr.hue; tone.style.background = tr.tone;
+  document.querySelectorAll('.swt.on').forEach((b) => b.classList.remove('on'));
+}
+
 function subsView() {
   const on = state.settings.useFemoral;
   return `<div class="screen">
@@ -1401,7 +1468,7 @@ function profilesView() {
       <div class="grow"><div class="h2">${esc(p.name)}</div><div class="muted small" style="margin-top:3px">${sub}</div></div>${ic('right')}</button>`;
   }).join('');
   return `<div class="screen profiles">
-    <img src="icons/kleos.svg" alt="" class="logo">
+    ${LOGO}
     <div class="title" style="text-align:center">¿Quién eres?</div>
     ${rows}
     ${activeProfile() ? '<button class="link" data-a="profClose" style="align-self:center">Volver</button>' : ''}
@@ -1422,7 +1489,7 @@ function openProfile(p) {
 function introView() {
   const pr = activeProfile();
   return `<div class="screen profiles">
-    <img src="icons/kleos.svg" alt="" class="logo">
+    ${LOGO}
     <div style="text-align:center"><div class="title">Hola, ${esc(pr.name)}</div><div class="muted" style="margin-top:6px">Así funciona tu app</div></div>
     <div class="list">${intro().map(([a, b], k) => `<div class="li" style="align-items:flex-start;gap:12px"><span class="avatar sm" style="margin-top:2px">${k + 1}</span>
       <div class="grow"><div style="font-weight:600">${esc(a)}</div><div class="muted small" style="margin-top:3px">${esc(b)}</div></div></div>`).join('')}</div>
@@ -1456,6 +1523,7 @@ function dialogHtml() {
 
 function render() {
   const root = document.getElementById('app');
+  applyTheme(activeProfile() ? state.settings : null);
   let html;
   if (ui.profiles || !activeProfile()) html = profilesView();
   else if (sal() && (!state.settings.introSeen || ui.intro)) html = introView();
@@ -1641,6 +1709,9 @@ const A = {
         okLabel: 'Desactivar', onOk: () => { const long = setExamMode(state, false); setTimeout(() => toast(long ? 'Vuelves una semana atrás para readaptarte' : 'De vuelta al plan'), 50); } });
     }
   },
+  theme: (d) => { state.settings.theme = d.v; commit(); },
+  accent: (d) => { state.settings.accent = d.v; commit(); },
+  colorsReset: () => { state.settings.theme = DEFAULT_THEME; state.settings.accent = DEFAULT_ACCENT; commit(); toast('Colores de siempre'); },
   wake: () => { state.settings.wakeLock = !state.settings.wakeLock; commit(); },
   vib: () => { state.settings.vibrate = !state.settings.vibrate; if (state.settings.vibrate) buzz(200); commit(); },
   femoral: () => { state.settings.useFemoral = !state.settings.useFemoral; commit(); },
@@ -1796,11 +1867,14 @@ document.addEventListener('change', (e) => {
   } else if (f === 'note') { cur().note = el.value; save(state); }
   else if (f === 'progressKey') { ui.progressKey = el.value; render(); }
   else if (f === 'measure') { const lg = logOf(Number(el.dataset.i)); lg.values = { ...lg.values, [el.dataset.f]: Math.max(0, Math.round(num(el.value))) }; commit(); }
+  else if (f === 'hue' || f === 'tone' || f === 'pick') { liveColor(el); commit(); }
   else if (f === 'matchMin' && ui.match) { ui.match.minutes = Math.max(15, Math.min(240, Math.round(num(el.value)) || 90)); render(); }
 });
 
 document.addEventListener('input', (e) => {
-  if (e.target.dataset?.input === 'note' && state.current) { state.current.note = e.target.value; save(state); }
+  const f = e.target.dataset?.input;
+  if (f === 'hue' || f === 'tone' || f === 'pick') liveColor(e.target);
+  if (f === 'note' && state.current) { state.current.note = e.target.value; save(state); }
 });
 document.addEventListener('focusin', (e) => { if (e.target.matches?.('.stp input')) setTimeout(() => e.target.select(), 0); });
 
