@@ -82,13 +82,13 @@ No hay días fijos: todo se recalcula a partir de las sesiones guardadas (un dí
 
 ## Perfiles (desde `entreno-v10`)
 
-- Dos perfiles fijos, definidos en `PROFILES` (`js/storage.js`): **Ismael** (plan `kleos`, el de rendimiento)
-  y **Mari** (plan `salud`: más sencillo y todo mejor explicado). El usuario aceptó que estos dos nombres estén en el repositorio;
-  no añadas más datos de ellos.
+- Tres perfiles fijos, definidos en `PROFILES` (`js/storage.js`): **Ismael** (plan `kleos`, el de rendimiento),
+  **Mari** (plan `salud`: más sencillo y todo mejor explicado) y **Papá** (desde `entreno-v16`: plan `salud`, variante `lite`).
+  El usuario aceptó que estos nombres estén en el repositorio; no añadas más datos de ellos.
 - La primera vez, la app pregunta "¿Quién eres?"; después recuerda el perfil en ese móvil (`entreno.perfiles` = `{active}`).
   Se cambia con la inicial de arriba en Hoy o en Ajustes → Perfil.
-- Datos de cada perfil: Ismael en `entreno.v1` (los de siempre; en un móvil con esos datos, se elige Ismael solo)
-  y Mari en `entreno.mari`. Un perfil que se usa por primera vez en un móvil empieza ese día en la semana 0.
+- Datos de cada perfil: Ismael en `entreno.v1` (los de siempre; en un móvil con esos datos, se elige Ismael solo),
+  Mari en `entreno.mari` y Papá en `entreno.papa`. Un perfil que se usa por primera vez en un móvil empieza ese día en la semana 0.
 - Las copias de seguridad son del perfil activo e importar sustituye solo los datos de ese perfil.
 
 ## Plan salud: perfil de Mari (desde `entreno-v11`)
@@ -111,6 +111,22 @@ Las sesiones tienen código `MA` / `MB` (`isSaludCode`) y `sessionFor()` las con
   y consejos (`PAUTAS`) en Ajustes → Ayuda; avisos de agua y respiración en los descansos y botón "Me molesta" (salta el ejercicio y lo apunta en las notas).
 - Todos los textos de su perfil, claros y sin tecnicismos. Lo personal y de salud de Mari está en el repositorio privado (`madre.md`).
 
+## Perfil de Papá: versión corta del plan salud (desde `entreno-v16`)
+
+Usa `js/salud.js` con la variante `lite` (`setVariant()`, que la app fija al abrir el perfil; `isLite()`). Sesiones `PA` / `PB`
+(`isLiteCode`): los mismos ejercicios y vídeos que las de Mari, pero menos (para que puedan entrenar juntos y ella le explique).
+
+- A: goblet, remo a una mano, press militar, peso muerto rumano y plancha con rodillas. B: puente con mancuerna, press plano,
+  remo con el pecho apoyado y bird dog. Calentamiento y estiramientos cortos. ~35 min (45 desde la semana 5).
+- Objetivo: 2 sesiones de fuerza por semana; con las 2 hechas se ofrece una 3.ª extra (`extra`) si ayer no hizo fuerza.
+- Sin pregunta de margen (`rir: null`): solo repeticiones y peso (12-15; con 15 en todas, +1 kg) y el aviso fijo
+  "Para cuando notes que te quedan 2 o 3 más". Solo mancuernas (`placeFor` devuelve `db`; sin selector de sitio).
+- Andar cada día, en minutos (`walkMinutes`: 30 → 40 desde la semana 5 → 45 desde la 9).
+- Pruebas (semana 1 y 12): silla 30 s y, opcional, la cintura (`TESTS_LITE`, `waist`).
+- Textos: `intro()` y `glosario()` según la variante. Los textos compartidos con Mari están en femenino: al pintar la pantalla
+  de Papá se pasan a masculino con la tabla `MASC` de `js/app.js` (añade ahí cualquier texto nuevo en femenino que él vaya a ver).
+- Lo personal de Papá está en el repositorio privado (`padre.md`).
+
 ## Reglas para no romper nada
 
 - **Cada vez que cambies cualquier archivo de la app, sube `VERSION` en `sw.js`**
@@ -121,7 +137,7 @@ Las sesiones tienen código `MA` / `MB` (`isSaludCode`) y `sessionFor()` las con
 - Si tocas el plan o la técnica, comprueba que todas las sesiones siguen construyéndose sin errores:
   semanas 0-12 y siguientes ciclos, las 5 sesiones, descargas, tests, semanas cortas (A/B), reenganche,
   vuelta tras parón, modo exámenes (E1-E3), la sustitución curl nórdico / femoral, las versiones en casa y en la calle
-  y el plan salud de Mari (A/B, pruebas, semanas suaves, reenganche, vuelta y sus 3 versiones).
+  y el plan salud de Mari (A/B, pruebas, semanas suaves, reenganche, vuelta y sus 3 versiones) y el de Papá (PA/PB).
   Comprobación rápida con Node (desde la raíz del repo):
 
   ```bash
@@ -137,8 +153,8 @@ Las sesiones tienen código `MA` / `MB` (`isSaludCode`) y `sessionFor()` las con
       ...['L', 'X', 'J', 'S', 'V'].map((c) => P.buildReturn(1 + (w % 2), c, o)), ...[1, 2, 3].map((e) => P.buildExam(e, w, o))];
     const both = [...all, ...all.map(P.reengage)];
     const away = both.flatMap((s) => (P.isRun(s.code) ? ['street'] : ['db', 'home']).map((pl) => P.adaptPlace(s, pl)));
-    const mari = []; // plan salud: A y B, con y sin pruebas, reenganche, vuelta tras parón y las 3 versiones
-    for (const code of ['MA', 'MB']) for (const tests of [false, true]) for (const re of [false, true]) for (const rw of [0, 1, 2])
+    const mari = []; // plan salud (Mari y Papá): A y B, con y sin pruebas, reenganche, vuelta tras parón y las 3 versiones
+    for (const code of ['MA', 'MB', 'PA', 'PB']) for (const tests of [false, true]) for (const re of [false, true]) for (const rw of [0, 1, 2])
       for (const pl of ['db', 'gym', 'home']) mari.push(E.sessionFor({ settings: { placeStrength: pl }, sessions: [] }, { code, week: w, tests, re, rw }));
     for (const s of [...both, ...away, ...mari]) {
       s.steps.forEach((st, i) => { if (!st) throw new Error(s.title + ': paso ' + i + ' vacío, semana ' + w); T.techFor(st); }); n++;

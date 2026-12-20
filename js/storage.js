@@ -9,6 +9,8 @@ const INDEX = 'entreno.perfiles'; // último perfil usado en este móvil
 export const PROFILES = [
   { id: 'ismael', name: 'Ismael', plan: 'kleos', key: LEGACY },
   { id: 'mari', name: 'Mari', plan: 'salud', key: 'entreno.mari' },
+  // Papá: plan salud en versión corta y aún más sencilla, solo con mancuernas; textos en masculino
+  { id: 'papa', name: 'Papá', plan: 'salud', variant: 'lite', masc: true, key: 'entreno.papa' },
 ];
 let KEY = null; // clave del perfil activo (sin perfil elegido no se guarda nada)
 
